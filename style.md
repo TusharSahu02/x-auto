@@ -23,9 +23,12 @@
 - If the source is just a link/headline, summarize why it matters in one line.
 
 ## Example posts (replace with your best real posts, 3-5)
-1. <paste example>
-2. <paste example>
-3. <paste example>
+1. https://x.com/bytecarter_x/status/2132769566623486295?a=hQkiLy9fiJlvJGOlbQo&s=20 
+2. https://x.com/neropursue/status/2132360130750722370?a=uMslCpGVIIdvsdfdVZg&s=20
+3. https://x.com/arpit_bhayani/status/2130556625866121525?a=X9qLMUrKkc9fGq5jU4Q&s=20
+4. https://x.com/ceo_xyz/status/2130259490717237746?a=ZjXLctsN8JxzLrYFrd4&s=20
+5. https://x.com/noahelhadedy/status/2130209494407790910?a=JLKqqrllZKIUda915ks&s=20
+6. https://x.com/divyansh_1729/status/2129987280337281249?a=spVCi-FNAcpxUcLtQaw&s=20 
 
 ## Per-source tweaks
 - Breaking news: neutral, factual, one line.

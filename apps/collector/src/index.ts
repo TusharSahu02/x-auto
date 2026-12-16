@@ -66,6 +66,9 @@ async function main() {
         console.log('\n--rewrite needs LLM_API_KEY (and optionally LLM_BASE_URL / LLM_MODEL) in .env');
       } else {
         const style = loadStyle(resolve(root, cfg.rewrite.style_file));
+        if (style.linkOnlyExamples > 0) {
+          log.warn(`style.md has ${style.linkOnlyExamples} example post(s) that are links only; paste their text so the LLM can learn your voice`);
+        }
         if (style.isTemplate) log.warn('style.md still contains template placeholders; drafts will sound generic');
         const instr = new Map<string, string>();
         for (const e of [...cfg.sources.x_profiles, ...cfg.sources.reddit_users]) {

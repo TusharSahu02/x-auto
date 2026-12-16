@@ -17,11 +17,22 @@ export interface Style {
   text: string;
   /** true while style.md still contains the template placeholders */
   isTemplate: boolean;
+  /** example posts given only as links; the LLM cannot open links, so these teach it nothing */
+  linkOnlyExamples: number;
+}
+
+/** Counts numbered/bulleted list items that consist of nothing but a URL. */
+export function countLinkOnlyExamples(text: string): number {
+  return text.split('\n').filter((l) => /^\s*(?:\d+[.)]|[-*])\s+https?:\/\/\S+\s*$/.test(l)).length;
 }
 
 export function loadStyle(path: string): Style {
   const text = readFileSync(path, 'utf8');
-  return { text, isTemplate: /<paste example>|<e\.g\./i.test(text) };
+  return {
+    text,
+    isTemplate: /<paste example>|<e\.g\./i.test(text),
+    linkOnlyExamples: countLinkOnlyExamples(text),
+  };
 }
 
 export type FailureCode = 'empty' | 'too_long' | 'too_similar_to_source' | 'facts_missing' | 'facts_invented' | 'duplicate_of_recent';

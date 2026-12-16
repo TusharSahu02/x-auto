@@ -21,6 +21,9 @@
 Legend: ⚪ not started · 🟡 in progress · 🟢 done · 🔴 blocked
 
 ## Right now
+- **Owner direction (2026-12-16 06:35 IST):** focus on **Twitter/X only** for now: scrape X, post to X. Reddit/HN/GitHub code stays but is not the priority.
+- **Style examples:** `style.md` now has 6 example tweets as links only. The LLM cannot open links and neither can I (X pages are not fetchable), so they teach it nothing yet. Need the tweet text pasted, or fetch via Agent Reach once installed.
+- **Agent Reach is NOT installed** on this machine (`agent-reach` not found, no pipx; python3 is 3.8.10, may be too old). Install doc could not be fetched from here; install must follow the official GitHub README.
 - **Active task:** M4 — Cloudflare Worker: D1 schema, `POST /api/queue`, Telegram approval, collector push + outbox.
 - **Next up:** M5 drip poster (needs X developer app for live use; build against a fake `XClient`). M2 is waiting on the throwaway X account + `agent-reach` install.
 - **Order change:** M3 and M4 do not depend on M2, so they go first; M2 follows once the owner provides the X account.
@@ -65,6 +68,7 @@ Legend: ⚪ not started · 🟡 in progress · 🟢 done · 🔴 blocked
 - X free-tier limits may change; verify before M5.
 
 ## Changelog (newest first)
+- 2026-12-16 — Owner added 6 example tweet links to `style.md`; added link-only example detection (warns in `--rewrite`). 56 tests pass.
 - 2026-12-16 — M3 done: `LlmClient` (OpenAI-compatible, DeepSeek default), prompt builder with injection-safe source block, fact check (numbers), anti-copy gate (<0.6), self-similarity gate, credit appended in code, relevance scoring, `--rewrite` CLI preview. 55 tests pass.
 - 2026-12-16 — M1 done: shared text/rank utils, collector filter, SQLite dedupe, Reddit/HN/GitHub sources, `npm run collect` CLI (dry-run). 36 tests pass; typecheck + lint clean. Live HN smoke run OK (40 fetched -> 4 kept).
 - 2026-12-16 — M0 done: npm workspaces, strict TS, vitest, eslint, prettier, `@x-auto/shared` (zod schemas, config loader), 7 tests passing.

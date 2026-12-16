@@ -2,9 +2,9 @@ import { describe, expect, it } from 'vitest';
 import { parseConfig, rankPosts, type RawPost } from '@x-auto/shared';
 import type { ChatMessage, LlmClient } from '../src/llm/client.js';
 import { OpenAiCompatibleClient } from '../src/llm/client.js';
-import { buildMessages, cleanOutput, rewriteBatch, rewritePost, scoreRelevance } from '../src/pipeline/rewrite.js';
+import { buildMessages, cleanOutput, countLinkOnlyExamples, rewriteBatch, rewritePost, scoreRelevance } from '../src/pipeline/rewrite.js';
 
-const style = { text: 'Tone: direct. Max 280 chars.', isTemplate: false };
+const style = { text: 'Tone: direct. Max 280 chars.', isTemplate: false, linkOnlyExamples: 0 };
 const cfg = parseConfig({ niche: 'tech' }).rewrite;
 
 const source: RawPost = {
@@ -145,5 +145,12 @@ describe('OpenAiCompatibleClient', () => {
     const f = (async () => new Response('{}', { status: 429 })) as typeof fetch;
     const c = new OpenAiCompatibleClient({ baseUrl: 'https://a.b', apiKey: 'k', model: 'm', fetch: f });
     await expect(c.complete([{ role: 'user', content: 'x' }])).rejects.toThrow(/429/);
+  });
+});
+
+describe('style examples', () => {
+  it('detects examples that are only links', () => {
+    const md = '## Example posts\n1. https://x.com/a/status/1?s=20 \n2. Real text example here\n- https://x.com/b/status/2\n';
+    expect(countLinkOnlyExamples(md)).toBe(2);
   });
 });
