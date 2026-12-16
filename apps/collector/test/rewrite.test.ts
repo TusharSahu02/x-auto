@@ -154,3 +154,37 @@ describe('style examples', () => {
     expect(countLinkOnlyExamples(md)).toBe(2);
   });
 });
+
+import { tweetLength } from '@x-auto/shared';
+
+describe('link tweets', () => {
+  const linkPost: RawPost = {
+    ...source,
+    text: 'Vibecoders thank me later github.com/flohoeller/affectui',
+    links: ['https://github.com/flohoeller/affectui'],
+  };
+
+  it('appends links and credit in code, within the 280 limit (URLs count 23)', async () => {
+    const llm = fakeLlm(['Free UI kit that keeps AI-built apps from looking generic. Bookmark it.']);
+    const res = await rewritePost(linkPost, { llm, style, cfg });
+    expect(res.ok).toBe(true);
+    if (res.ok) {
+      expect(res.text).toContain('\n\nhttps://github.com/flohoeller/affectui\n\nvia @dev');
+      expect(tweetLength(res.text)).toBeLessThanOrEqual(280);
+    }
+    expect(llm.calls[0]?.[1]?.content).toContain('github.com/flohoeller/affectui');
+  });
+
+  it('rejects a body that writes its own URL', async () => {
+    const llm = fakeLlm(['Great kit https://evil.example/x for you']);
+    const res = await rewritePost(linkPost, { llm, style, cfg });
+    expect(res.ok).toBe(false);
+    if (!res.ok) expect(res.reason).toContain('contains_url');
+  });
+});
+
+describe('tweetLength', () => {
+  it('counts every URL as 23', () => {
+    expect(tweetLength('hi https://example.com/a/very/long/path?with=query')).toBe(3 + 23);
+  });
+});

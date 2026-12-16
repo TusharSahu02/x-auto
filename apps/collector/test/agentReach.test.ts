@@ -2,6 +2,8 @@ import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import {
+  buildSearchQuery,
+  fetchXSearch,
   AgentReachAuthError,
   AgentReachError,
   fetchXProfiles,
@@ -92,5 +94,64 @@ describe('fetchXProfiles', () => {
     const res = await fetchXProfiles(['https://x.com/a', 'https://x.com/b'], { run, sleep: noSleep });
     expect(res.authFailed).toBe(true);
     expect(res.errors).toHaveLength(1);
+  });
+});
+
+const searchFixture = readFileSync(resolve(__dirname, 'fixtures/x-search.json'), 'utf8');
+
+describe('X search mode', () => {
+  it('parses real search output (link tweets)', () => {
+    const posts = parseTweets(searchFixture);
+    expect(posts).toHaveLength(6);
+    expect(posts.every((p) => /https?:\/\//.test(p.text))).toBe(true);
+  });
+
+  it('flags "RT @" text as a repost even without is_retweet', () => {
+    const out = JSON.stringify({ ok: true, items: [{ raw: { id: '9', author: 'a', text: 'RT @b: hi', created_at: 'Tue Dec 15 13:08:26 +0000 2026', url: 'https://x.com/a/status/9' } }] });
+    expect(parseTweets(out)[0]?.isRepost).toBe(true);
+  });
+
+  it('builds one query for several profiles with link filter and date', () => {
+    const q = buildSearchQuery(['a', 'b'], new Date('2026-12-14T10:00:00Z'), true);
+    expect(q).toBe('(from:a OR from:b) filter:links -filter:replies -filter:retweets since:2026-12-14');
+    expect(buildSearchQuery(['a'], new Date('2026-12-14T10:00:00Z'), false)).not.toContain('filter:links');
+  });
+
+  it('chunks profiles, validates handles, passes the query as one argument', async () => {
+    const calls: string[][] = [];
+    const run: RunCli = async (args) => { calls.push(args); return searchFixture; };
+    const urls = ['a', 'b', 'c', 'd', 'e', 'f'].map((h) => `https://x.com/${h}`).concat('https://x.com/bad;handle');
+    const res = await fetchXSearch(urls, { run, sleep: noSleep, now: new Date('2026-12-16T10:00:00Z'), requireLinks: true });
+    expect(calls).toHaveLength(2);
+    expect(calls[0]?.slice(0, 2)).toEqual(['twitter', 'search']);
+    expect(calls[0]?.[2]).toContain('from:a OR from:b OR from:c OR from:d OR from:e');
+    expect(res.errors.some((e) => e.includes('not a valid X handle'))).toBe(true);
+  });
+
+  it('stops on auth failure', async () => {
+    const run: RunCli = async () => JSON.stringify({ ok: false, items: [], error: { message: 'login required' } });
+    const res = await fetchXSearch(['https://x.com/a'], { run, sleep: noSleep });
+    expect(res.authFailed).toBe(true);
+  });
+});
+
+describe('rate limiting', () => {
+  const limited = JSON.stringify({ ok: false, items: [], error: { message: 'HTTP 429: SearchTimeline fetch failed - rate-limited by Twitter' } });
+
+  it('search stops after the first 429 instead of hammering X', async () => {
+    let calls = 0;
+    const run: RunCli = async () => { calls++; return limited; };
+    const urls = ['a', 'b', 'c', 'd', 'e', 'f'].map((h) => `https://x.com/${h}`);
+    const res = await fetchXSearch(urls, { run, sleep: noSleep });
+    expect(res.rateLimited).toBe(true);
+    expect(calls).toBe(1);
+  });
+
+  it('profile fetch stops after the first 429', async () => {
+    let calls = 0;
+    const run: RunCli = async () => { calls++; return limited; };
+    const res = await fetchXProfiles(['https://x.com/a', 'https://x.com/b'], { run, sleep: noSleep });
+    expect(res.rateLimited).toBe(true);
+    expect(calls).toBe(1);
   });
 });

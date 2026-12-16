@@ -21,10 +21,11 @@
 Legend: ⚪ not started · 🟡 in progress · 🟢 done · 🔴 blocked
 
 ## Right now
-- **Owner direction:** X only for now: scrape X, post to X.
-- **Active task:** X posting. Build `XClient` (official X API v2, OAuth 2.0 PKCE, token refresh, tweet + thread) against a fake client, then decide hosting (local-only vs Cloudflare Worker; local-only recommended for X-only).
-- **Verified live (2026-12-16 06:58):** `npm run collect -- --source x` fetched 20 tweets from @arpit_bhayani, 15 passed filters, 12 ranked. Run it under **Node 22** (`nvm use 22`).
-- **Style examples:** `style.md` still has 6 link-only examples. Next: fetch their text (via `agent-reach read` or `twitter thread`) and paste into `style.md`.
+- **Owner direction:** X only. Share **useful-link tweets** from 4 profiles (Ethanm876, stopslopai, neropursue, arpit_bhayani), rewritten, **posted only after Telegram approval**.
+- **Done this session (2026-12-16 ~07:30):** link gate (M2b), X search mode, accounts added to local `config.yaml`, approval guardrail enforced in config schema. 87 tests.
+- **X is rate-limited (HTTP 429, 15-30 min cooldown)** after my testing burst. Do NOT retry until ~08:00 IST. Then run once: `nvm use 22 && npm run collect -- --source x`.
+- **Active task:** Telegram approval flow + X posting (`XClient`, OAuth 2.0 PKCE). Hosting decision still open: local-only (simplest) vs Cloudflare Worker.
+- **Style examples:** `style.md` still link-only; fetch text later (rate-limit permitting).
 
 ## Blockers / needs from owner
 - [ ] Fill in `style.md` (3–5 real example posts) — needed before M3.
@@ -45,6 +46,7 @@ Legend: ⚪ not started · 🟡 in progress · 🟢 done · 🔴 blocked
 | 2026-12-16 | Rewrite required, attribution default, no source images, dry-run default |
 | 2026-12-16 | Posting: drip single tweets (every 3h, 09–21 IST) + daily roundup at 21:30 IST |
 | 2026-12-16 | LLM default: DeepSeek via OpenAI-compatible API |
+| 2026-12-16 | Guardrails: owner approval mandatory (schema-enforced); X posts must share a new external link; LLM usefulness check vs `audience` |
 | 2026-12-16 | Build order: M3/M4 before M2 (M2 needs the owner's throwaway X account) |
 | 2026-12-16 | Ranking: log-scaled engagement normalized per platform x recency decay scaled to 0..1; GitHub gets a 7-day age window |
 | 2026-12-16 | Credit/attribution line is appended in code, never written by the LLM (so it cannot be dropped or altered) |
@@ -56,6 +58,10 @@ Legend: ⚪ not started · 🟡 in progress · 🟢 done · 🔴 blocked
 - Workspace: `/home/tushar/Tushar/F-Projects/x-auto`
 
 ## Known issues / risks
+- **List tweets** ("14 repos: 1... 2...") are condensed to the top `max_links` (3) links in a single tweet. A thread for full lists is not built yet.
+- t.co resolver (`HEAD`, manual redirect) verified with curl but not yet through the Node code path live (rate limit).
+- Search `since:` has day granularity; exact age is enforced by the filter.
+- X counts emoji/CJK as 2 chars; `tweetLength` counts UTF-16 units (matches most emoji).
 - **Node 22 required everywhere now** (OpenCLI needs >= 20; better-sqlite3 was rebuilt for 22). Default nvm alias is 22, but non-interactive shells may still pick 18: always `nvm use 22` first.
 - agent-reach pauses a failing backend for ~2 min (cooldown); don't retry in loops.
 - `isReply` for X is a heuristic (text starts with @mention); the CLI exposes no reply flag.
@@ -70,6 +76,7 @@ Legend: ⚪ not started · 🟡 in progress · 🟢 done · 🔴 blocked
 - X free-tier limits may change; verify before M5.
 
 ## Changelog (newest first)
+- 2026-12-16 — M2b: resource-link gate. `pipeline/links.ts` (t.co resolver, cleaning, relabel), `fetchXSearch`, `tweetLength` (URL=23), link-aware budget/credit, `contains_url` reject, usefulness prompt, SeenStore remembers links, schema forbids `require_approval:false`, stop on 429. Search output differs from timeline (`views` is a string, no `is_retweet`).
 - 2026-12-16 — M2 done: `sources/agentReach.ts` (execFile arg arrays, handle validation, zod-parsed envelope, auth-error detection, jitter), real fixture `test/fixtures/x-tweets.json`, wired into `runCollector`, X reported failed when all profiles fail. Rebuilt better-sqlite3 for Node 22. Live run OK.
 - 2026-12-16 — Owner added 6 example tweet links to `style.md`; added link-only example detection (warns in `--rewrite`). 56 tests pass.
 - 2026-12-16 — M3 done: `LlmClient` (OpenAI-compatible, DeepSeek default), prompt builder with injection-safe source block, fact check (numbers), anti-copy gate (<0.6), self-similarity gate, credit appended in code, relevance scoring, `--rewrite` CLI preview. 55 tests pass.

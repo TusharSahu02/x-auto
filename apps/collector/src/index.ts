@@ -51,13 +51,17 @@ async function main() {
         score: Number(r.score.toFixed(3)),
         eng: Math.round(r.engagement),
         'age(h)': Number(r.ageHours.toFixed(1)),
+        links: r.post.links?.length ?? 0,
         text: r.post.text.replace(/\s+/g, ' ').slice(0, 70),
       })),
     );
+    ranked.forEach((r, i) => {
+      if (r.post.links?.length) console.log(`  #${i + 1} -> ${r.post.links.join('  |  ')}`);
+    });
     console.log('\nSources:');
     for (const s of summary.sources) console.log(`  ${s.source.padEnd(7)} ${s.status.padEnd(8)} fetched=${s.fetched}${s.note ? `  (${s.note})` : ''}`);
     console.log(
-      `\nfetched ${summary.fetched} -> filtered ${summary.afterFilter} -> deduped ${summary.afterDedupe} -> kept ${summary.kept}`,
+      `\nfetched ${summary.fetched} -> filtered ${summary.afterFilter} -> deduped ${summary.afterDedupe} -> link gate dropped ${summary.linkGateDropped} -> kept ${summary.kept}`,
     );
 
     if (args.rewrite) {
@@ -78,7 +82,7 @@ async function main() {
           llm,
           style,
           cfg: cfg.rewrite,
-          niche: cfg.niche,
+          niche: cfg.audience ?? cfg.niche,
           minRelevance: cfg.filters.min_relevance,
           instructionsFor: (p) => instr.get(p.authorHandle.toLowerCase()),
         });

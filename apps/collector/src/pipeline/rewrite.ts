@@ -8,7 +8,8 @@ import {
   type RawPost,
 } from '@x-auto/shared';
 import type { ChatMessage, LlmClient } from '../llm/client.js';
-import { bodyBudget, composeTweet, creditLine } from './credit.js';
+import { bodyBudget, composeTweet, creditLine, tailFor } from './credit.js';
+import { linkLabel } from './links.js';
 import { checkFacts } from './factCheck.js';
 
 export const RECENT_DUPLICATE_THRESHOLD = 0.8;
@@ -35,7 +36,7 @@ export function loadStyle(path: string): Style {
   };
 }
 
-export type FailureCode = 'empty' | 'too_long' | 'too_similar_to_source' | 'facts_missing' | 'facts_invented' | 'duplicate_of_recent';
+export type FailureCode = 'contains_url' | 'empty' | 'too_long' | 'too_similar_to_source' | 'facts_missing' | 'facts_invented' | 'duplicate_of_recent';
 
 export interface CheckFailure {
   code: FailureCode;
@@ -55,6 +56,9 @@ export function checkDraft(body: string, source: string, o: CheckOptions): Check
   if (body.trim().length === 0) return [{ code: 'empty', detail: 'rewrite is empty' }];
   if (body.length > o.budget) failures.push({ code: 'too_long', detail: `${body.length} chars, limit ${o.budget}` });
 
+  if (/https?:\/\/|www\./i.test(body)) {
+    failures.push({ code: 'contains_url', detail: 'do not write URLs; links are appended automatically' });
+  }
   const sim = similarity(source, body);
   if (sim >= o.maxSimilarity) {
     failures.push({ code: 'too_similar_to_source', detail: `similarity ${sim.toFixed(2)} >= ${o.maxSimilarity}` });
@@ -94,6 +98,7 @@ export function buildMessages(
     'Rules:',
     '- Output ONLY the tweet text. No quotes, no labels, no explanation.',
     '- Do NOT add an attribution or "via" line; it is appended automatically.',
+    '- Never write URLs. Links are appended automatically after your text.',
     '- Keep every number, version, name and claim exactly as in the source. Never add facts or numbers.',
     '- Do not copy phrases of 4 or more consecutive words from the source. Reword fully.',
     '- Do not claim personal experience ("I tried", "I tested") unless the style guide says so.',
@@ -108,6 +113,13 @@ export function buildMessages(
   if (feedback?.length) {
     lines.push('Your previous attempt was rejected. Fix these problems:');
     for (const f of feedback) lines.push(`- ${f.code}: ${f.detail}`);
+  }
+  const links = post.links ?? [];
+  if (links.length > 0) {
+    lines.push(
+      `This tweet shares ${links.length} link(s), appended automatically after your text. Say in one or two short lines what the resource is and who it helps (it is a find the audience will want to bookmark):`,
+      ...links.map((l) => `- ${linkLabel(l)}`),
+    );
   }
   lines.push(
     `<source_post platform="${post.platform}" author="${post.authorHandle}">`,
@@ -136,7 +148,8 @@ export type RewriteResult =
 /** Rewrite one post. Up to 2 attempts; the second gets the first attempt's failures as feedback. */
 export async function rewritePost(post: RawPost, deps: RewriteDeps): Promise<RewriteResult> {
   const line = creditLine(post, deps.cfg.credit);
-  const budget = bodyBudget(deps.cfg.max_length, line);
+  const tail = tailFor(post.links ?? [], line);
+  const budget = bodyBudget(deps.cfg.max_length, tail);
   let failures: CheckFailure[] = [];
 
   for (let attempt = 1; attempt <= 2; attempt++) {
@@ -155,19 +168,30 @@ export async function rewritePost(post: RawPost, deps: RewriteDeps): Promise<Rew
       keepFacts: deps.cfg.keep_facts,
       recent: deps.recent ?? [],
     });
-    if (failures.length === 0) return { ok: true, body, text: composeTweet(body, line), attempts: attempt };
+    if (failures.length === 0) return { ok: true, body, text: composeTweet(body, tail), attempts: attempt };
   }
   return { ok: false, reason: failures.map((f) => f.code).join(', '), failures, attempts: 2 };
 }
 
 /** Optional LLM relevance score 1-10 against the owner's niche. Returns null if unparseable. */
-export async function scoreRelevance(llm: LlmClient, niche: string, post: RawPost): Promise<number | null> {
+export async function scoreRelevance(llm: LlmClient, audience: string, post: RawPost): Promise<number | null> {
+  const links = (post.links ?? []).map((l) => `- ${linkLabel(l)}`).join('\n');
   const reply = await llm.complete(
     [
-      { role: 'system', content: 'You rate relevance. Reply with a single integer from 1 to 10 and nothing else.' },
+      { role: 'system', content: 'You judge whether a tweet is worth resharing. Reply with a single integer from 1 to 10 and nothing else.' },
       {
         role: 'user',
-        content: `Niche: ${niche}\nHow relevant is this post to that niche (10 = perfect fit)?\n<source_post>\n${sanitizeSource(post.text)}\n</source_post>`,
+        content: [
+          `Audience: ${audience}`,
+          'Score 1-10 how useful this is to that audience.',
+          '8-10: points to a concrete tool, repo, library, website or article they would bookmark.',
+          '5-7: relevant news or a useful opinion.',
+          '1-4: chatter, jokes, personal updates, self-promotion, ads, giveaways, discount codes, engagement bait, or no clear takeaway.',
+          links ? `Links shared:\n${links}` : 'Links shared: none',
+          '<source_post>',
+          sanitizeSource(post.text),
+          '</source_post>',
+        ].join('\n'),
       },
     ],
     { temperature: 0, maxTokens: 5 },
@@ -224,6 +248,7 @@ export async function rewriteBatch(ranked: RankedPost[], deps: BatchDeps): Promi
       sourceHandle: r.post.authorHandle,
       text: res.text,
       credit: deps.cfg.credit,
+      ...(r.post.links?.length ? { links: r.post.links } : {}),
       score: r.score,
       ...(relevance !== undefined ? { relevance } : {}),
       createdAt: (deps.now ?? new Date()).toISOString(),

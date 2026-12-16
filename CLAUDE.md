@@ -44,7 +44,9 @@ npm run lint
 7. **Never scrape HTML directly** when an official API exists (Reddit, HN, GitHub). Agent Reach is used for X reads and as a fallback only.
 8. **Respect the post budget:** max 14 posts/day total, enforced in the Worker, not just the collector.
 9. **Fail soft.** If X reads fail, the collector continues with other sources and logs a warning. Only fail the run if all sources fail.
-10. **Do not invent facts in rewrites.** Numbers, names and claims must match the source; add a fact-check step (see PRD F5).
+I. **Nothing is ever posted without explicit owner approval on Telegram.** Unapproved items expire and are never posted. `posting.require_approval: false` is rejected by the config schema; do not add a bypass.
+12. **Link-share posts only (X).** With `filters.require_link: true`, X posts must share an external link (t.co resolved to its final URL). Pure-text tweets, links to x.com only, blocked domains, and links already posted are dropped. Links are appended by code, never typed by the LLM; the rewrite body must contain no URL.
+13. **Do not hammer X.** On HTTP 429 stop immediately (no retry, no fallback). Prefer `sources.x_mode: search` (one query for all profiles). Never run live X reads in tight loops or repeated tests.
 
 ## Conventions
 - Small modules, pure functions for ranking/filtering/formatting so they're unit-testable.

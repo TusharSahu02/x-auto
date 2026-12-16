@@ -31,6 +31,16 @@ Tick boxes as you go. One milestone at a time. After each milestone: `npm run ty
 - [x] Fail-soft integration into the collector
 - [x] Tests using fixtures (no live calls)
 
+## M2b — Resource-link gate (done)
+- [x] Add profiles; X search mode with `filter:links`, fallback to timelines
+- [x] Resolve t.co, drop internal/blocked links, strip tracking, cap links, relabel text for the LLM
+- [x] Drop posts with nothing new (links seen before or used this run); remember links in SQLite
+- [x] Links + credit appended in code; URL-aware 280 budget; reject rewrites containing URLs
+- [x] LLM usefulness score against `audience`
+- [x] Config rejects `require_approval: false`
+- [x] Stop on HTTP 429 (no retries, no fallback)
+- [ ] Live verification of the full gate on real accounts (blocked by X rate limit, retry in 15-30 min)
+
 ## M3 — Rewrite engine
 - [x] `llm/client.ts` interface + OpenAI-compatible provider (DeepSeek default) via env
 - [x] `style.md` loader + prompt builder (style, examples, per-source instructions, credit rule, 280-char cap)

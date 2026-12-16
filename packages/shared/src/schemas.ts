@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { tweetLength } from './text.js';
 
 // ---------- Posts ----------
 export const platformSchema = z.enum(['x', 'reddit', 'hn', 'github']);
@@ -20,6 +21,8 @@ export const rawPostSchema = z.object({
   media: z.array(z.object({ type: z.enum(['image', 'video']), url: z.string().url() })).default([]),
   isReply: z.boolean().default(false),
   isRepost: z.boolean().default(false),
+  /** Resolved external links shared by the post (X link tweets). Final destinations, tracking stripped. */
+  links: z.array(z.string().url()).optional(),
 });
 
 export const creditSchema = z.enum(['via_handle', 'link', 'none']);
@@ -29,8 +32,9 @@ export const draftPostSchema = z.object({
   sourceId: z.string().min(1),
   sourceUrl: z.string().url(),
   sourceHandle: z.string().min(1),
-  text: z.string().min(1).max(280),
-  threadParts: z.array(z.string().min(1).max(280)).optional(),
+  text: z.string().min(1).refine((t) => tweetLength(t) <= 280, 'tweet exceeds 280 characters (URLs count as 23)'),
+  threadParts: z.array(z.string().min(1)).optional(),
+  links: z.array(z.string().url()).optional(),
   credit: creditSchema,
   imageB64: z.string().optional(),
   score: z.number(),
@@ -71,6 +75,8 @@ const sourcesSchema = z.object({
   hackernews: z.boolean().default(false),
   github_trending: z.boolean().default(false),
   blocklist: z.array(z.string()).default([]),
+  /** search = one X search query for all profiles (fewer requests, can pre-filter link tweets); timeline = per-profile */
+  x_mode: z.enum(['search', 'timeline']).default('search'),
 });
 
 const filtersSchema = z.object({
@@ -84,6 +90,10 @@ const filtersSchema = z.object({
   keywords_exclude: z.array(z.string()).default([]),
   min_relevance: z.number().min(0).max(10).default(6),
   keep_top_per_run: z.number().int().positive().default(12),
+  /** X posts must share at least one external link (resolved from t.co); pure-text tweets are dropped */
+  require_link: z.boolean().default(false),
+  max_links: z.number().int().min(1).max(4).default(3),
+  blocked_link_domains: z.array(z.string()).default([]),
 });
 
 const rewriteSchema = z.object({
@@ -130,13 +140,16 @@ const queueSchema = z.object({
 
 const postingSchema = z.object({
   enabled: z.boolean().default(true),
-  require_approval: z.boolean().default(true),
+  // Hard guardrail: nothing is ever posted without an explicit owner approval (Telegram). Auto-post is not supported.
+  require_approval: z.literal(true, { message: 'auto-posting is disabled: posting always requires owner approval' }).default(true),
   max_per_day: z.number().int().positive().default(14),
   max_per_month: z.number().int().positive().default(450),
 });
 
 export const configSchema = z.object({
   niche: z.string().min(1, 'niche is required'),
+  /** who the posts are for; used by the LLM usefulness check. Falls back to niche. */
+  audience: z.string().optional(),
   sources: sourcesSchema.default({}),
   filters: filtersSchema.default({}),
   rewrite: rewriteSchema.default({}),

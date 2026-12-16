@@ -32,7 +32,11 @@ export class SeenStore {
       'INSERT OR IGNORE INTO seen (platform, source_id, url_norm, first_seen) VALUES (?, ?, ?, ?)',
     );
     const tx = this.db.transaction((items: RawPost[]) => {
-      for (const p of items) stmt.run(p.platform, p.sourceId, normalizeUrl(p.url), now.toISOString());
+      for (const p of items) {
+        stmt.run(p.platform, p.sourceId, normalizeUrl(p.url), now.toISOString());
+        // remember shared resources too, so the same link is not posted twice
+        for (const l of p.links ?? []) stmt.run('link', normalizeUrl(l), normalizeUrl(l), now.toISOString());
+      }
     });
     tx(posts);
   }

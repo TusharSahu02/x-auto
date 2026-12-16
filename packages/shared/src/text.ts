@@ -1,3 +1,10 @@
+const TWEET_URL_LENGTH = 23;
+
+/** Length as X counts it: every URL counts as 23 characters, whatever its real length. */
+export function tweetLength(text: string): number {
+  return text.replace(/https?:\/\/\S+/g, 'x'.repeat(TWEET_URL_LENGTH)).length;
+}
+
 /** Lowercase word tokens, with URLs stripped. */
 export function tokenize(s: string): string[] {
   return s

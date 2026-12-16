@@ -125,3 +125,52 @@ describe('runCollector X failures', () => {
     expect(summary.sources.find((s) => s.source === 'x')?.status).toBe('failed');
   });
 });
+
+describe('runCollector link gate', () => {
+  const cfg = parseConfig({
+    niche: 'tech',
+    sources: { x_profiles: ['https://x.com/a', 'https://x.com/b'] },
+    filters: { require_link: true, min_likes: 10, max_age_hours: 48 },
+  });
+  const now = new Date('2026-12-16T11:00:00Z');
+  const tweet = (id: string, text: string, likes: number) => ({
+    raw: { id, author: 'curator', text, likes, retweets: 0, replies: 0, is_retweet: false, created_at: 'Wed Dec 16 09:00:00 +0000 2026', url: `https://x.com/curator/status/${id}`, media_urls: [] },
+  });
+  const runCli = async () =>
+    JSON.stringify({ ok: true, items: [
+      tweet('1', 'Great free tool https://t.co/aaa', 500),
+      tweet('2', 'just vibes, no link', 900),
+      tweet('3', 'quote of https://t.co/bbb', 300),   // internal x.com link only
+      tweet('4', 'same tool again https://t.co/ccc', 200), // same destination as #1
+    ] });
+  const resolver = async (u: string) =>
+    ({ 'https://t.co/aaa': 'https://example.com/tool?utm_source=x', 'https://t.co/bbb': 'https://x.com/other/status/5', 'https://t.co/ccc': 'https://example.com/tool' })[u] ?? null;
+
+  it('keeps only tweets sharing a new external link, with resolved links attached', async () => {
+    const store = new SeenStore(':memory:');
+    const { ranked, summary } = await runCollector(cfg, { store, env: {}, now, runCli, resolver, xDelayMs: () => 0, only: 'x' });
+    expect(ranked.map((r) => r.post.sourceId)).toEqual(['1']);
+    expect(ranked[0]?.post.links).toEqual(['https://example.com/tool']);
+    expect(ranked[0]?.post.text).toContain('example.com/tool');
+    expect(summary.linkGateDropped).toBeGreaterThanOrEqual(2);
+  });
+
+  it('drops a link that was already posted in an earlier run', async () => {
+    const store = new SeenStore(':memory:');
+    const first = await runCollector(cfg, { store, env: {}, now, runCli, resolver, xDelayMs: () => 0, only: 'x' });
+    store.markSeen(first.ranked.map((r) => r.post), now);
+    const second = await runCollector(cfg, { store, env: {}, now, runCli, resolver, xDelayMs: () => 0, only: 'x' });
+    expect(second.ranked).toHaveLength(0);
+  });
+});
+
+describe('runCollector X rate limit', () => {
+  it('does not fall back to timelines when search is rate-limited', async () => {
+    const cfg = parseConfig({ niche: 'tech', sources: { x_profiles: ['https://x.com/a'] } });
+    let calls = 0;
+    const runCli = async () => { calls++; return JSON.stringify({ ok: false, items: [], error: { message: 'HTTP 429 rate-limited' } }); };
+    const { summary } = await runCollector(cfg, { store: new SeenStore(':memory:'), env: {}, now: new Date(), runCli, xDelayMs: () => 0, only: 'x' });
+    expect(calls).toBe(1);
+    expect(summary.sources.find((s) => s.source === 'x')?.note).toContain('rate-limited');
+  });
+});

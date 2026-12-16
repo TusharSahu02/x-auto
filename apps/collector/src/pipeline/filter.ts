@@ -31,6 +31,8 @@ export function filterPosts(posts: RawPost[], cfg: Config['filters'], opts: Filt
   return posts.filter((p) => {
     if (blocked.has(p.authorHandle.replace(/^@/, '').toLowerCase())) return false;
     if (cfg.skip_replies && p.isReply) return false;
+    // cheap pre-gate; the resolved-link gate runs later in run.ts
+    if (cfg.require_link && p.platform === 'x' && !/https?:\/\//.test(p.text)) return false;
     if (cfg.skip_reposts && p.isRepost) return false;
 
     const ageH = (opts.now.getTime() - new Date(p.createdAt).getTime()) / MS_PER_HOUR;

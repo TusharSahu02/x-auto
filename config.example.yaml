@@ -2,8 +2,11 @@
 # Validated at startup by packages/shared (zod).
 
 niche: "software engineering, AI/ML, web dev, developer tools, open source"
+# Who the posts are for. The LLM uses this to reject chatter and keep only useful finds.
+audience: "developers, designers and vibe coders who bookmark free tools, repos and websites"
 
 sources:
+  x_mode: search                  # search = one query for all profiles (fewer requests) | timeline = per profile
   x_profiles:                     # read via agent-reach (throwaway account, best-effort)
     - url: https://x.com/someaccount
       instructions: "short punchy take"
@@ -17,6 +20,9 @@ sources:
   blocklist: []                   # handles to never use
 
 filters:
+  require_link: true              # X posts must share an external link (resolved from t.co); text-only tweets are dropped
+  max_links: 3
+  blocked_link_domains: []
   min_likes: 50
   min_reddit_score: 200
   max_age_hours: 24
@@ -62,6 +68,6 @@ queue:
 
 posting:
   enabled: true
-  require_approval: true
+  require_approval: true          # always true: nothing is posted without your Telegram approval (false is rejected)
   max_per_day: 14
   max_per_month: 450              # stay under X free-tier limit; verify current limit

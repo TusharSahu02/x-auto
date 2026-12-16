@@ -1,4 +1,5 @@
 import {
+  normalizeUrl,
   handleFromUrl,
   rankPosts,
   type Config,
@@ -10,7 +11,8 @@ import { filterPosts } from './pipeline/filter.js';
 import { fetchGithubTrending } from './sources/github.js';
 import { fetchHackerNews, type Fetcher } from './sources/hackernews.js';
 import { fetchReddit } from './sources/reddit.js';
-import { fetchXProfiles, type RunCli } from './sources/agentReach.js';
+import { fetchXProfiles, fetchXSearch, type RunCli } from './sources/agentReach.js';
+import { defaultResolver, enrichLinks, type Resolver } from './pipeline/links.js';
 
 export type SourceName = 'reddit' | 'hn' | 'github' | 'x';
 
@@ -26,6 +28,8 @@ export interface RunSummary {
   fetched: number;
   afterFilter: number;
   afterDedupe: number;
+  /** X posts dropped because they had no external link, or nothing new to share */
+  linkGateDropped: number;
   kept: number;
 }
 
@@ -37,6 +41,8 @@ export interface RunDeps {
   only?: SourceName | undefined;
   /** override the agent-reach CLI runner (tests) */
   runCli?: RunCli;
+  /** override the t.co resolver (tests) */
+  resolver?: Resolver;
   xDelayMs?: () => number;
   log?: { info: (o: object, m?: string) => void; warn: (o: object, m?: string) => void };
 }
@@ -121,12 +127,28 @@ export async function runCollector(cfg: Config, deps: RunDeps): Promise<RunResul
     if (profiles.length === 0) skip('x', 'no x_profiles configured');
     else {
       await track('x', async () => {
-        const { posts, errors, authFailed } = await fetchXProfiles(profiles, {
+        const common = {
           ...(deps.runCli ? { run: deps.runCli } : {}),
           ...(deps.xDelayMs ? { delayMs: deps.xDelayMs } : {}),
-        });
-        if (authFailed) throw new Error(`X login required, run: agent-reach login twitter (${errors.join('; ')})`);
-        // every profile failed -> report the source as failed, not "ok with 0 posts"
+        };
+        const errors: string[] = [];
+        let posts: RawPost[] = [];
+        if (cfg.sources.x_mode === 'search') {
+          const r = await fetchXSearch(profiles, { ...common, now, sinceHours: cfg.filters.max_age_hours, requireLinks: cfg.filters.require_link });
+          if (r.authFailed) throw new Error(`X login required, run: agent-reach login twitter (${r.errors.join('; ')})`);
+          if (r.rateLimited) throw new Error(`X rate-limited, not retrying; try again in 15-30 min (${r.errors.join('; ')})`);
+          posts = r.posts;
+          errors.push(...r.errors);
+        }
+        if (cfg.sources.x_mode === 'timeline' || (posts.length === 0 && errors.length > 0)) {
+          if (errors.length > 0) log?.warn({ errors }, 'X search failed, falling back to profile timelines');
+          const r = await fetchXProfiles(profiles, common);
+          if (r.authFailed) throw new Error(`X login required, run: agent-reach login twitter (${r.errors.join('; ')})`);
+          if (r.rateLimited) throw new Error(`X rate-limited, not retrying; try again in 15-30 min (${r.errors.join('; ')})`);
+          posts = r.posts;
+          errors.push(...r.errors);
+        }
+        // every attempt failed -> report the source as failed, not "ok with 0 posts"
         if (posts.length === 0 && errors.length > 0) throw new Error(errors.join('; '));
         return { posts, ...(errors.length ? { note: errors.join('; ') } : {}) };
       });
@@ -154,7 +176,31 @@ export async function runCollector(cfg: Config, deps: RunDeps): Promise<RunResul
     deps.store,
   );
   const keep = new Set(deduped);
-  const ranked = preRanked.filter((r) => keep.has(r.post)).slice(0, cfg.filters.keep_top_per_run);
+  let ranked = preRanked.filter((r) => keep.has(r.post)).slice(0, cfg.filters.keep_top_per_run);
+
+  // Link gate (X): resolve t.co links, keep only posts that share something external and new.
+  let linkGateDropped = 0;
+  if (ranked.some((r) => r.post.platform === 'x')) {
+    const enriched = await enrichLinks(
+      ranked.filter((r) => r.post.platform === 'x').map((r) => r.post),
+      { resolver: deps.resolver ?? defaultResolver, maxLinks: cfg.filters.max_links, blockedDomains: cfg.filters.blocked_link_domains },
+    );
+    const byId = new Map(enriched.map((p) => [p.sourceId, p]));
+    ranked = ranked.map((r) => (r.post.platform === 'x' ? { ...r, post: byId.get(r.post.sourceId) ?? r.post } : r));
+
+    const used = new Set<string>();
+    const before = ranked.length;
+    ranked = ranked.filter((r) => {
+      if (r.post.platform !== 'x') return true;
+      const links = (r.post.links ?? []).map(normalizeUrl);
+      if (cfg.filters.require_link && links.length === 0) return false;
+      // nothing new to share: every link was already posted/seen, or is already used by a better post this run
+      if (links.length > 0 && links.every((l) => used.has(l) || deps.store.hasUrl(l))) return false;
+      links.forEach((l) => used.add(l));
+      return true;
+    });
+    linkGateDropped = before - ranked.length;
+  }
 
   return {
     ranked,
@@ -163,6 +209,7 @@ export async function runCollector(cfg: Config, deps: RunDeps): Promise<RunResul
       fetched: all.length,
       afterFilter: filtered.length,
       afterDedupe: deduped.length,
+      linkGateDropped,
       kept: ranked.length,
     },
   };

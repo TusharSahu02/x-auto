@@ -51,6 +51,14 @@ Single user: the owner, who edits config, approves drafts in Telegram, and monit
 - Optional LLM relevance score 1-10 against `niche` in config; drop below `min_relevance` (default 6).
 - Keep top N per run (default 12).
 
+### F4b Resource-link gate (X-only focus)
+- Goal: the account shares **useful links** (tools, repos, sites) the audience will bookmark, not random tweets from watched profiles.
+- X reads use one search query for all profiles: `(from:a OR from:b) filter:links -filter:replies -filter:retweets since:DATE` (`sources.x_mode: search`; timeline mode is the fallback).
+- t.co links are resolved to final destinations (HEAD, no page download). Internal (x.com/t.co) and blocked domains are dropped; tracking params stripped; max `filters.max_links` kept.
+- A post is dropped if it has no external link, or **all** its links were already posted (SQLite) or used by a better post in the same run.
+- LLM usefulness check against `audience` (score 1-10, keep `>= min_relevance`): high for a concrete bookmarkable resource; low for chatter, promos, giveaways, personal updates.
+- Final tweet = LLM hook line + resolved links + `via @handle`; URLs count 23 characters each toward the 280 limit.
+
 ### F5 Rewrite
 - Input: `RawPost` + `style.md` + per-source `instructions`.
 - Output `DraftPost`: `{text, thread_parts?, credit, image_prompt?, source_ref}`.
@@ -77,7 +85,7 @@ Single user: the owner, who edits config, approves drafts in Telegram, and monit
 
 ### F8 Approval (Telegram)
 - Worker sends each new draft to the owner's Telegram chat with inline buttons: Approve, Reject, Edit (reply with new text), Regenerate.
-- `require_approval` config toggle. When false, items auto-approve.
+- Approval is **mandatory**: there is no auto-approve mode. Unapproved items expire after `expire_after_hours` and are never posted.
 - Telegram via webhook on the Worker (no polling).
 - Only the configured `TELEGRAM_OWNER_ID` can act. All other senders ignored.
 

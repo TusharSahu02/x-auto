@@ -41,7 +41,7 @@ const itemSchema = z.object({
     likes: z.number().default(0),
     retweets: z.number().default(0),
     replies: z.number().default(0),
-    views: z.number().optional(),
+    views: z.union([z.number(), z.string()]).optional(), // number in timelines, string in search
     is_retweet: z.boolean().default(false),
     created_at: z.string(),
     url: z.string().url(),
@@ -54,6 +54,9 @@ const envelopeSchema = z.object({
   items: z.array(z.unknown()).default([]),
   error: z.object({ code: z.string().optional(), message: z.string().optional(), hint: z.string().optional() }).nullable().optional(),
 });
+
+/** X returns 429 when the session quota is used up. Retrying only makes it worse, so callers stop. */
+const RATE_LIMIT = /\b429\b|rate.?limit/i;
 
 const AUTH_HINT = /log ?in|login|auth|unauthori[sz]ed|sign in|403|401/i;
 
@@ -93,7 +96,7 @@ export function parseTweets(stdout: string): RawPost[] {
       media: r.media_urls.filter((u) => /^https?:\/\//.test(u)).map((url) => ({ type: 'image' as const, url })),
       // The CLI has no reply flag; a leading @mention is the reliable signal.
       isReply: /^\s*@\w+/.test(r.text),
-      isRepost: r.is_retweet,
+      isRepost: r.is_retweet || /^RT @/.test(r.text),
     });
     if (parsed.success) posts.push(parsed.data);
   }
@@ -118,7 +121,7 @@ const defaultDelay = () => 3000 + Math.random() * 7000; // 3-10s jitter between 
 export async function fetchXProfiles(
   profileUrls: string[],
   opts: FetchXOptions = {},
-): Promise<{ posts: RawPost[]; errors: string[]; authFailed: boolean }> {
+): Promise<{ posts: RawPost[]; errors: string[]; authFailed: boolean; rateLimited?: boolean }> {
   const run = opts.run ?? defaultRunCli;
   const sleep = opts.sleep ?? ((ms: number) => new Promise<void>((r) => setTimeout(r, ms)));
   const delay = opts.delayMs ?? defaultDelay;
@@ -141,6 +144,64 @@ export async function fetchXProfiles(
         return { posts, errors, authFailed: true };
       }
       errors.push(`@${handle}: ${(err as Error).message}`);
+      if (RATE_LIMIT.test((err as Error).message)) return { posts, errors, authFailed: false, rateLimited: true };
+    }
+  }
+  return { posts, errors, authFailed: false };
+}
+
+const HANDLE_RE = /^[a-z0-9_]{1,15}$/i;
+
+/** One X search query for several profiles. `filter:links` limits results to tweets that share a link. */
+export function buildSearchQuery(handles: string[], since: Date, requireLinks: boolean): string {
+  const parts = [`(${handles.map((h) => `from:${h}`).join(' OR ')})`];
+  if (requireLinks) parts.push('filter:links');
+  parts.push('-filter:replies', '-filter:retweets', `since:${since.toISOString().slice(0, 10)}`);
+  return parts.join(' ');
+}
+
+export interface SearchXOptions extends FetchXOptions {
+  now?: Date;
+  sinceHours?: number;
+  requireLinks?: boolean;
+  /** profiles per query */
+  chunkSize?: number;
+}
+
+/** Fetch recent tweets for all profiles with a few search queries instead of one timeline call per profile. */
+export async function fetchXSearch(
+  profileUrls: string[],
+  opts: SearchXOptions = {},
+): Promise<{ posts: RawPost[]; errors: string[]; authFailed: boolean; rateLimited?: boolean }> {
+  const run = opts.run ?? defaultRunCli;
+  const sleep = opts.sleep ?? ((ms: number) => new Promise<void>((r) => setTimeout(r, ms)));
+  const delay = opts.delayMs ?? defaultDelay;
+  const now = opts.now ?? new Date();
+  const since = new Date(now.getTime() - ((opts.sinceHours ?? 24) + 24) * 3_600_000); // since: has day granularity
+  const errors: string[] = [];
+  const handles: string[] = [];
+  for (const u of profileUrls) {
+    const h = handleFromUrl(u);
+    if (HANDLE_RE.test(h)) {
+      if (!handles.includes(h)) handles.push(h);
+    } else errors.push(`${u}: not a valid X handle`);
+  }
+
+  const size = opts.chunkSize ?? 5;
+  const posts: RawPost[] = [];
+  for (let i = 0; i < handles.length; i += size) {
+    if (i > 0) await sleep(delay());
+    const query = buildSearchQuery(handles.slice(i, i + size), since, opts.requireLinks ?? false);
+    try {
+      const out = await run(['twitter', 'search', query, '--limit', String(opts.limit ?? 40)], opts.timeoutMs ?? 90_000);
+      posts.push(...parseTweets(out));
+    } catch (err) {
+      if (err instanceof AgentReachAuthError) {
+        errors.push(`search: login required (${err.message})`);
+        return { posts, errors, authFailed: true };
+      }
+      errors.push(`search: ${(err as Error).message}`);
+      if (RATE_LIMIT.test((err as Error).message)) return { posts, errors, authFailed: false, rateLimited: true };
     }
   }
   return { posts, errors, authFailed: false };

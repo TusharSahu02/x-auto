@@ -31,6 +31,10 @@ describe('config validation', () => {
     expect(cfg.image.mode).toBe('none');
   });
 
+  it('refuses to disable owner approval (auto-posting is not supported)', () => {
+    expect(() => parseConfig({ niche: 'tech', posting: { require_approval: false } })).toThrow(/approval/);
+  });
+
   it('fails when niche is missing', () => {
     expect(() => parseConfig({})).toThrow(ConfigError);
   });
