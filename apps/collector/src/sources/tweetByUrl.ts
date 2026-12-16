@@ -27,7 +27,7 @@ export async function fetchTweetByUrl(url: string, opts: { run?: RunCli; now?: D
   if (!json.ok || !json.items?.[0]?.text) throw new AgentReachError(`Could not read the tweet: ${json.error?.message ?? 'empty result'}`, 'READ_FAILED');
 
   const page = json.items[0];
-  const m = /^# .* on X: "([\s\S]*?)"\s*$/m.exec(page.text as string);
+  const m = /^#{1,3} .* on X: "([\s\S]*?)"\s*$/m.exec(page.text as string);
   if (!m?.[1]?.trim()) throw new AgentReachError('Could not find the tweet text on the page (deleted, protected or login-only?)', 'NO_TEXT');
 
   const created = page.published_at && !Number.isNaN(new Date(page.published_at).getTime()) ? new Date(page.published_at) : (opts.now ?? new Date());

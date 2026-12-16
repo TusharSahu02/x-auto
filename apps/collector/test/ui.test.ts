@@ -282,6 +282,13 @@ describe('config editor + tweet reader', () => {
     expect(post.createdAt).toBe('2026-12-09T06:54:18.000Z');
   });
 
+  it('reads the "## Name on X" heading variant (real output)', async () => {
+    const fixture = readFileSync(resolve(__dirname, 'fixtures/x-read-h2.json'), 'utf8');
+    const post = await fetchTweetByUrl('https://x.com/neropursue/status/2132360130750722370', { run: async () => fixture });
+    expect(post.text).toBe('Vibecoders thank me later https://t.co/0K11z0TQpI');
+    expect(post.authorHandle).toBe('neropursue');
+  });
+
   it('reports unreadable tweets clearly', async () => {
     await expect(fetchTweetByUrl('https://x.com/a/status/12345', { run: async () => JSON.stringify({ ok: true, items: [{ text: 'Log in to X' }] }) })).rejects.toThrow(/tweet text/);
   });
