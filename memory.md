@@ -21,6 +21,8 @@
 Legend: ⚪ not started · 🟡 in progress · 🟢 done · 🔴 blocked
 
 ## Right now
+- **Agent Reach status (2026-12-16 06:50):** v1.6.2 installed, `twitter` channel added (OpenCLI 2.0.3). **Blocker:** OpenCLI needs Node >= 20 but the default shell is Node 18.13 -> `twitter tweets` fails with UPSTREAM_BROKEN. Fix: run under Node 22 (`nvm use 22`, or make it the nvm default). Retry pending (tool has a ~2 min cooldown after a failure).
+- `agent-reach read <x.com status url>` works WITHOUT login (web/jina backend) but returns one big messy markdown blob incl. replies; needs a cleaner parser (or use `twitter thread` once login works). Login for timelines (`agent-reach login twitter`) not confirmed done.
 - **Owner direction (2026-12-16 06:35 IST):** focus on **Twitter/X only** for now: scrape X, post to X. Reddit/HN/GitHub code stays but is not the priority.
 - **Style examples:** `style.md` now has 6 example tweets as links only. The LLM cannot open links and neither can I (X pages are not fetchable), so they teach it nothing yet. Need the tweet text pasted, or fetch via Agent Reach once installed.
 - **Agent Reach is NOT installed** on this machine (`agent-reach` not found, no pipx; python3 is 3.8.10, may be too old). Install doc could not be fetched from here; install must follow the official GitHub README.
