@@ -32,14 +32,14 @@ Tick boxes as you go. One milestone at a time. After each milestone: `npm run ty
 - [ ] Tests using fixtures (no live calls)
 
 ## M3 — Rewrite engine
-- [ ] `llm/client.ts` interface + OpenAI-compatible provider (DeepSeek default) via env
-- [ ] `style.md` loader + prompt builder (style, examples, per-source instructions, credit rule, 280-char cap)
-- [ ] Optional relevance scoring pass (`niche`, `min_relevance`)
-- [ ] `similarity.ts`: normalized token Jaccard + Levenshtein; reject >= 0.6 vs source
-- [ ] `factCheck.ts`: extract numbers/names/URLs from source; confirm preserved in rewrite
-- [ ] Retry-once logic, then reject
-- [ ] Self-similarity vs owner's last 50 posted items
-- [ ] Tests with fixture inputs and a fake LLM
+- [x] `llm/client.ts` interface + OpenAI-compatible provider (DeepSeek default) via env
+- [x] `style.md` loader + prompt builder (style, examples, per-source instructions, credit rule, 280-char cap)
+- [x] Optional relevance scoring pass (`niche`, `min_relevance`)
+- [x] `similarity.ts`: normalized token Jaccard + Levenshtein; reject >= 0.6 vs source
+- [x] `factCheck.ts`: extract numbers/names/URLs from source; confirm preserved in rewrite
+- [x] Retry-once logic, then reject
+- [x] Self-similarity vs owner's last 50 posted items
+- [x] Tests with fixture inputs and a fake LLM
 
 ## M4 — Worker: queue + approval
 - [ ] `apps/worker` with wrangler, D1 binding, `schema.sql`, migration script

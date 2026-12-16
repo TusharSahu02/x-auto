@@ -2,18 +2,21 @@ import 'dotenv/config';
 import { existsSync } from 'node:fs';
 import { resolve } from 'node:path';
 import pino from 'pino';
-import { loadConfig } from '@x-auto/shared';
+import { handleFromUrl, loadConfig } from '@x-auto/shared';
+import { llmFromEnv } from './llm/client.js';
+import { loadStyle, rewriteBatch } from './pipeline/rewrite.js';
 import { SeenStore } from './pipeline/dedupe.js';
 import { runCollector, type SourceName } from './run.js';
 
 const SOURCES: SourceName[] = ['reddit', 'hn', 'github', 'x'];
 
 function parseArgs(argv: string[]) {
-  const args = { live: false, source: undefined as SourceName | undefined, config: undefined as string | undefined };
+  const args = { live: false, rewrite: false, source: undefined as SourceName | undefined, config: undefined as string | undefined };
   for (let i = 0; i < argv.length; i++) {
     const a = argv[i] as string;
     const next = () => argv[++i];
     if (a === '--live') args.live = true;
+    else if (a === '--rewrite') args.rewrite = true;
     else if (a === '--source' || a.startsWith('--source=')) {
       const v = a.includes('=') ? a.split('=')[1] : next();
       if (!SOURCES.includes(v as SourceName)) throw new Error(`--source must be one of: ${SOURCES.join(', ')}`);
@@ -56,6 +59,34 @@ async function main() {
     console.log(
       `\nfetched ${summary.fetched} -> filtered ${summary.afterFilter} -> deduped ${summary.afterDedupe} -> kept ${summary.kept}`,
     );
+
+    if (args.rewrite) {
+      const llm = llmFromEnv(process.env);
+      if (!llm) {
+        console.log('\n--rewrite needs LLM_API_KEY (and optionally LLM_BASE_URL / LLM_MODEL) in .env');
+      } else {
+        const style = loadStyle(resolve(root, cfg.rewrite.style_file));
+        if (style.isTemplate) log.warn('style.md still contains template placeholders; drafts will sound generic');
+        const instr = new Map<string, string>();
+        for (const e of [...cfg.sources.x_profiles, ...cfg.sources.reddit_users]) {
+          if (e.instructions) instr.set(handleFromUrl(e.url), e.instructions);
+        }
+        const { drafts, rejected } = await rewriteBatch(ranked, {
+          llm,
+          style,
+          cfg: cfg.rewrite,
+          niche: cfg.niche,
+          minRelevance: cfg.filters.min_relevance,
+          instructionsFor: (p) => instr.get(p.authorHandle.toLowerCase()),
+        });
+        console.log(`\nDrafts (${drafts.length}) - preview only, nothing is posted:\n`);
+        drafts.forEach((d, i) => console.log(`#${i + 1} [${d.platform}] relevance=${d.relevance ?? '-'}\n${d.text}\n`));
+        if (rejected.length) {
+          console.log(`Rejected (${rejected.length}):`);
+          for (const r of rejected) console.log(`  - ${r.post.platform}:${r.post.sourceId} ${r.reason}`);
+        }
+      }
+    }
 
     if (live) {
       console.log('\n--live: pushing to the Worker is not implemented yet (M4). Nothing was pushed or marked as seen.');
