@@ -4,13 +4,13 @@
 > Last updated: 2026-12-16 · Branch: `main`
 
 ## Overall progress
-**Milestones done: 1 / 9** (M0 done, M1 next) · Estimated overall: ~11%
+**Milestones done: 2 / 9** (M0, M1 done; M2 next) · Estimated overall: ~22%
 
 | # | Milestone | Status | Progress |
 |---|---|---|---|
 | M0 | Scaffold, shared types, config loader | 🟢 Done | 100% |
-| M1 | Collector: Reddit/HN/GitHub, dedupe, filter, rank | ⚪ Not started | 0% |
-| M2 | Agent Reach (X) adapter | ⚪ Not started | 0% |
+| M1 | Collector: Reddit/HN/GitHub, dedupe, filter, rank | 🟢 Done (Reddit/GitHub verified with fakes only; HN verified live) | 100% |
+| M2 | Agent Reach (X) adapter | ⚪ Not started (blocked on owner: throwaway X account) | 0% |
 | M3 | Rewrite engine (style, fact check, anti-copy) | ⚪ Not started | 0% |
 | M4 | Worker: D1 queue + Telegram approval | ⚪ Not started | 0% |
 | M5 | Drip poster + X API | ⚪ Not started | 0% |
@@ -21,8 +21,9 @@
 Legend: ⚪ not started · 🟡 in progress · 🟢 done · 🔴 blocked
 
 ## Right now
-- **Active task:** M1 — pure pipeline functions (filter, rank, dedupe, similarity) with tests, then sources + CLI.
-- **Next up:** M1 — Reddit/HN/GitHub sources, dedupe, filter, rank.
+- **Active task:** M3 — rewrite engine (needs no external accounts: build against a fake LLM, plug DeepSeek in via env).
+- **Next up:** M4 Worker (D1 queue + Telegram). M2 is waiting on the throwaway X account + `agent-reach` install.
+- **Order change:** M3 and M4 do not depend on M2, so they go first; M2 follows once the owner provides the X account.
 
 ## Blockers / needs from owner
 - [ ] Fill in `style.md` (3–5 real example posts) — needed before M3.
@@ -43,6 +44,8 @@ Legend: ⚪ not started · 🟡 in progress · 🟢 done · 🔴 blocked
 | 2026-12-16 | Rewrite required, attribution default, no source images, dry-run default |
 | 2026-12-16 | Posting: drip single tweets (every 3h, 09–21 IST) + daily roundup at 21:30 IST |
 | 2026-12-16 | LLM default: DeepSeek via OpenAI-compatible API |
+| 2026-12-16 | Build order: M3/M4 before M2 (M2 needs the owner's throwaway X account) |
+| 2026-12-16 | Ranking: log-scaled engagement normalized per platform x recency decay scaled to 0..1; GitHub gets a 7-day age window |
 | 2026-12-16 | Typecheck via `tsc --noEmit -p tsconfig.json` (root), not `tsc -b` |
 
 ## Environment notes
@@ -51,10 +54,14 @@ Legend: ⚪ not started · 🟡 in progress · 🟢 done · 🔴 blocked
 - Workspace: `/home/tushar/Tushar/F-Projects/x-auto`
 
 ## Known issues / risks
+- Reddit and GitHub sources are tested with a fake network only; run once live after adding Reddit credentials.
+- `filters.languages` is in config but not enforced yet (needs language detection) — add in M3 with the LLM relevance pass.
+- Reddit link posts use the external URL as `url`, so credit links for those point to the article, not the thread (fine for dedupe; revisit in M3).
 - Agent Reach CLI output shape is unverified; M2 starts by capturing real fixtures.
 - X free-tier limits may change; verify before M5.
 
 ## Changelog (newest first)
+- 2026-12-16 — M1 done: shared text/rank utils, collector filter, SQLite dedupe, Reddit/HN/GitHub sources, `npm run collect` CLI (dry-run). 36 tests pass; typecheck + lint clean. Live HN smoke run OK (40 fetched -> 4 kept).
 - 2026-12-16 — M0 done: npm workspaces, strict TS, vitest, eslint, prettier, `@x-auto/shared` (zod schemas, config loader), 7 tests passing.
 - 2026-12-16 — Project docs written (PRD, ARCHITECTURE, TASKS, SECURITY, CLAUDE.md), config + style templates.
 - 2026-12-16 — `git init`, M0 scaffold started.

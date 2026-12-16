@@ -7,6 +7,7 @@
   "workspaces": ["apps/*", "packages/*"],
   "scripts": {
     "typecheck": "tsc --noEmit -p tsconfig.json",
+    "collect": "tsx apps/collector/src/index.ts",
     "test": "vitest run",
     "test:watch": "vitest",
     "lint": "eslint .",

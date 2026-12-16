@@ -11,15 +11,15 @@ Tick boxes as you go. One milestone at a time. After each milestone: `npm run ty
 - [x] `README.md` quickstart
 
 ## M1 — Collector with official APIs (dry-run)
-- [ ] CLI: `npm run collect -- [--live] [--source reddit|hn|github|x]`
-- [ ] `sources/reddit.ts` (OAuth app-only token, `top`/`hot` for configured subreddits and users)
-- [ ] `sources/hackernews.ts` (top/best stories, filter by keywords)
-- [ ] `sources/github.ts` (trending-like search by stars created recently)
-- [ ] Normalize to `RawPost`
-- [ ] `pipeline/dedupe.ts` with SQLite cache
-- [ ] `pipeline/filter.ts`, `pipeline/rank.ts` (+ unit tests)
-- [ ] Dry-run prints a ranked table, nothing is pushed
-- [ ] Run summary log per source
+- [x] CLI: `npm run collect -- [--live] [--source reddit|hn|github|x]`
+- [x] `sources/reddit.ts` (OAuth app-only token, `top`/`hot` for configured subreddits and users)
+- [x] `sources/hackernews.ts` (top/best stories, filter by keywords)
+- [x] `sources/github.ts` (trending-like search by stars created recently)
+- [x] Normalize to `RawPost`
+- [x] `pipeline/dedupe.ts` with SQLite cache
+- [x] `pipeline/filter.ts`, `pipeline/rank.ts` (+ unit tests)
+- [x] Dry-run prints a ranked table, nothing is pushed
+- [x] Run summary log per source
 
 ## M2 — Agent Reach (X) adapter
 - [ ] Check `python3 --version` (default `python` on this machine is 2.7; do not use it)
