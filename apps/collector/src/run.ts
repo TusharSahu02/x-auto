@@ -79,7 +79,7 @@ export async function runCollector(cfg: Config, deps: RunDeps): Promise<RunResul
   // Reddit (official API)
   if (want('reddit')) {
     const subs = cfg.sources.subreddits;
-    const users = cfg.sources.reddit_users.map((u) => u.url);
+    const users = cfg.sources.reddit_users.filter((u) => u.enabled).map((u) => u.url);
     if (subs.length + users.length === 0) {
       skip('reddit', 'no subreddits or users configured');
     } else if (!deps.env.REDDIT_CLIENT_ID || !deps.env.REDDIT_CLIENT_SECRET) {
@@ -123,7 +123,7 @@ export async function runCollector(cfg: Config, deps: RunDeps): Promise<RunResul
 
   // X via Agent Reach (throwaway account, best-effort: failures never abort the run)
   if (want('x')) {
-    const profiles = cfg.sources.x_profiles.map((e) => e.url);
+    const profiles = cfg.sources.x_profiles.filter((e) => e.enabled).map((e) => e.url);
     if (profiles.length === 0) skip('x', 'no x_profiles configured');
     else {
       await track('x', async () => {

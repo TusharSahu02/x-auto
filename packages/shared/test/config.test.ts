@@ -19,7 +19,7 @@ describe('config validation', () => {
         x_profiles: ['https://x.com/a', { url: 'https://x.com/b', instructions: 'punchy', weight: 2 }],
       },
     });
-    expect(cfg.sources.x_profiles[0]).toEqual({ url: 'https://x.com/a', weight: 1 });
+    expect(cfg.sources.x_profiles[0]).toEqual({ url: 'https://x.com/a', weight: 1, enabled: true });
     expect(cfg.sources.x_profiles[1]?.weight).toBe(2);
     expect(cfg.sources.x_profiles[1]?.instructions).toBe('punchy');
   });

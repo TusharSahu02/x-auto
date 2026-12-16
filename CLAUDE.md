@@ -19,6 +19,9 @@ style.md              Owner's writing style guide used in every rewrite prompt.
 No Cloudflare Worker for now. One machine runs: (1) the collector via cron (`npm run collect -- --live`), (2) the long-running bot (`npm run bot`): Telegram long-poll for approvals + the drip poster. State is SQLite (`queue.db`). The Worker/D1 sections of the docs describe a possible later migration, not current work.
 Key files: `apps/collector/src/{queue/store,telegram/api,bot/handler,bot/notify,poster,bot,x/client,x/oauth,x-auth}.ts`. See docs/SETUP.md.
 
+## Dashboard
+Served by the bot process (`apps/collector/src/ui/*`, plain server-rendered HTML, no build step, no CDN). Enabled by `UI_TOKEN`; binds 127.0.0.1; session cookie HttpOnly + SameSite=Strict; Host/Origin checked; all output HTML-escaped. It edits `config.yaml` through `config-edit.ts` (keeps comments, validates with the full schema before writing; never writes `posting.require_approval`). Manual "Add a tweet" goes through the same rewrite checks and `pending_approval` queue as scraped posts. Do not add an approve-on-add or auto-post path.
+
 ## Tech stack
 - TypeScript (strict), Node 22, npm workspaces, ESM.
 - Collector: `better-sqlite3` for local dedupe cache, `zod`, `yaml`, `pino`, `node-cron` is NOT used (use OS cron / Task Scheduler).

@@ -24,6 +24,16 @@ npm run collect -- --live       # rewrites, queues, sends drafts to Telegram. Po
 npm run bot                     # keep running: handles your taps, posts approved items on schedule
 ```
 
+## 4b. Dashboard (optional, recommended)
+Add a long random `UI_TOKEN` (8+ characters) to `.env`, restart `npm run bot`, open **http://localhost:3000** and sign in with that token.
+- **Queue**: approve, reject or edit drafts (same rules as Telegram; approving here also updates the Telegram message).
+- **Add a tweet**: paste a link to a tweet you like. It is read, rewritten with the usual checks, and queued for approval. Tick "watch this account" to add its author to Sources.
+- **Sources**: add, remove, enable or disable X profiles, Reddit users, subreddits, Hacker News and GitHub; per-source instructions, weight, min likes.
+- **Settings**: audience, filters, posting window, hours between posts, daily cap. Owner approval can never be switched off.
+- **Style**: edit `style.md`; one click replaces link-only examples with the tweets' text.
+- **Controls**: pause or resume posting, run the scraper now (once per 15 minutes), see the last result.
+It listens on 127.0.0.1 only and checks the Host and Origin headers. Changes to Sources apply from the next scraper run; posting settings are re-read by the bot every few seconds.
+
 ## 5. Schedule the scraper (3x/day IST)
 `crontab -e`:
 ```

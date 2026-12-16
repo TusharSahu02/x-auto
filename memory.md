@@ -21,11 +21,11 @@
 Legend: ⚪ not started · 🟡 in progress · 🟢 done · 🔴 blocked
 
 ## Right now
-- **Hosting decision: local-only** (chosen 2026-12-16 07:17 IST). No Cloudflare for now.
-- **Built (07:40):** SQLite queue, Telegram approval bot, X OAuth2 PKCE client, drip poster, `collect --live`. 118 tests pass against fakes. NOT yet run against real Telegram/X.
-- **Next (owner):** follow `docs/SETUP.md`: BotFather token + user id, X dev app + `npm run x-auth`, LLM key, fill `style.md` text, then `npm run collect -- --live` and `npm run bot`.
-- **X read rate limit** from earlier testing should have cleared; run the live collector once, not repeatedly.
-- **Deferred:** roundup thread, image cards, Cloudflare migration.
+- **Dashboard built (2026-12-16 ~08:10 IST):** `UI_TOKEN` in `.env`, run `npm run bot`, open http://localhost:3000. Pages: Queue, Add a tweet, Sources, Settings, Style, Controls. 138 tests + real-HTTP smoke test pass; not yet used in a browser or with real keys.
+- **Hosting:** local-only. Telegram bot + X OAuth still need the owner's keys (see docs/SETUP.md). LLM = OpenRouter (key set).
+- **X read rate limit:** earlier testing triggered 429s; run the scraper at most once per 15+ min (dashboard enforces this).
+- **Owner to do:** set UI_TOKEN; paste/fetch style examples (Style page has a one-click button); Telegram token + id; X app + `npm run x-auth`.
+- **Deferred:** roundup thread, image cards, long-list threads.
 
 ## Blockers / needs from owner
 - [ ] `.env`: TELEGRAM_BOT_TOKEN, TELEGRAM_OWNER_ID, X_CLIENT_ID (+secret), LLM_API_KEY. Then `npm run x-auth`.
@@ -59,6 +59,9 @@ Legend: ⚪ not started · 🟡 in progress · 🟢 done · 🔴 blocked
 - Workspace: `/home/tushar/Tushar/F-Projects/x-auto`
 
 ## Known issues / risks
+- Tweet reader parses the page heading from `agent-reach read` (jina). If X/jina change that format, Add-a-tweet and style fetch fail with a clear message; fixture: `test/fixtures/x-read.json`.
+- Manually added tweets have no engagement numbers (score fixed at 1) and skip the usefulness score by design.
+- Dashboard 'Run scraper now' spawns `npm run collect -- --live` from the bot; needs the bot started from the project folder under Node 22.
 - X endpoints/scopes (`api.x.com/2/tweets`, `/2/oauth2/token`, `users/me`) are coded from memory of the X API v2 docs and untested live: first real post may need a tweak. Free tier write limits may change.
 - `queue.expire_after_hours` (24h) also expires approved-but-unposted items; with a 3h drip, approve only as many as can post in a day (or raise it).
 - Bot and collector must both run under Node 22; bot must stay running for approvals to take effect.
@@ -81,6 +84,7 @@ Legend: ⚪ not started · 🟡 in progress · 🟢 done · 🔴 blocked
 - X free-tier limits may change; verify before M5.
 
 ## Changelog (newest first)
+- 2026-12-16 — Dashboard: `ui/{server,html,addTweet,styleEdit}.ts`, `config-edit.ts` (comment-preserving), `sources/tweetByUrl.ts` (real fixture), source `enabled` flag, queue `list/findByLink/recentTexts`, WAL mode, bot re-reads config. 138 tests.
 - 2026-12-16 — Local-only approval + posting: `queue/store`, `telegram/api`, `bot/{handler,notify,render}`, `poster` (dripOnce), `x/{oauth,tokens,client}`, `bot.ts`, `x-auth.ts`, `collect --live` queues to Telegram. Approval is structurally enforced (only `approve()` sets approved; poster reads only approved). docs/SETUP.md.
 - 2026-12-16 — M2b: resource-link gate. `pipeline/links.ts` (t.co resolver, cleaning, relabel), `fetchXSearch`, `tweetLength` (URL=23), link-aware budget/credit, `contains_url` reject, usefulness prompt, SeenStore remembers links, schema forbids `require_approval:false`, stop on 429. Search output differs from timeline (`views` is a string, no `is_retweet`).
 - 2026-12-16 — M2 done: `sources/agentReach.ts` (execFile arg arrays, handle validation, zod-parsed envelope, auth-error detection, jitter), real fixture `test/fixtures/x-tweets.json`, wired into `runCollector`, X reported failed when all profiles fail. Rebuilt better-sqlite3 for Node 22. Live run OK.

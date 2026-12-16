@@ -1,8 +1,13 @@
 import 'dotenv/config';
+import { execFile } from 'node:child_process';
 import { existsSync } from 'node:fs';
 import { resolve } from 'node:path';
 import pino from 'pino';
-import { loadConfig } from '@x-auto/shared';
+import { loadConfig, type Config } from '@x-auto/shared';
+import { llmFromEnv } from './llm/client.js';
+import { defaultResolver } from './pipeline/links.js';
+import { fetchTweetByUrl } from './sources/tweetByUrl.js';
+import { createUi, listenUi } from './ui/server.js';
 import { handleUpdate } from './bot/handler.js';
 import { resendUnsent } from './bot/notify.js';
 import { dripOnce } from './poster.js';
@@ -23,7 +28,17 @@ async function main() {
   }
 
   const root = process.cwd();
-  const cfg = loadConfig(resolve(root, existsSync(resolve(root, 'config.yaml')) ? 'config.yaml' : 'config.example.yaml'));
+  const configPath = resolve(root, existsSync(resolve(root, 'config.yaml')) ? 'config.yaml' : 'config.example.yaml');
+  let cfg: Config = loadConfig(configPath);
+  /** Re-read each tick so Settings changes in the dashboard apply without a restart. A bad edit keeps the last good config. */
+  const getCfg = (): Config => {
+    try {
+      cfg = loadConfig(configPath);
+    } catch (err) {
+      log.warn({ err: (err as Error).message }, 'config.yaml is invalid; keeping the last good config');
+    }
+    return cfg;
+  };
   const queue = new QueueStore(resolve(root, 'queue.db'));
   const api = new HttpTelegramApi(token);
 
@@ -48,6 +63,36 @@ async function main() {
     return 0;
   });
   log.info({ resent, posting: x ? 'enabled' : 'disabled' }, 'bot started');
+
+  let ui: ReturnType<typeof listenUi> | null = null;
+  if (process.env.UI_TOKEN && process.env.UI_TOKEN.length >= 8) {
+    const port = Number(process.env.UI_PORT ?? 3000);
+    ui = listenUi(
+      createUi({
+        queue,
+        configPath,
+        stylePath: resolve(root, cfg.rewrite.style_file),
+        token: process.env.UI_TOKEN,
+        now: () => new Date(),
+        llm: llmFromEnv(process.env),
+        fetchTweet: (u) => fetchTweetByUrl(u),
+        resolver: defaultResolver,
+        api,
+        ownerId,
+        runCollect: () =>
+          new Promise((res) => {
+            execFile('npm', ['run', '-s', 'collect', '--', '--live'], { cwd: root, timeout: 600_000, maxBuffer: 5_000_000 }, (err, stdout, stderr) => {
+              // eslint-disable-next-line no-control-regex
+              res({ ok: !err, output: `${stdout}\n${stderr}`.replace(/\x1b\[[0-9;]*m/g, '').trim() });
+            });
+          }),
+      }),
+      port,
+    );
+    log.info({ url: `http://localhost:${port}` }, 'dashboard started');
+  } else {
+    log.warn('Dashboard is off: set UI_TOKEN (8+ characters) in .env to enable it at http://localhost:3000');
+  }
 
   let stop = false;
   process.on('SIGINT', () => (stop = true));
@@ -79,13 +124,14 @@ async function main() {
       const expired = queue.expireOld(now);
       if (expired) log.info({ expired }, 'expired old items');
       if (x) {
-        const r = await dripOnce({ queue, x, cfg, now, notify });
+        const r = await dripOnce({ queue, x, cfg: getCfg(), now, notify });
         if (r.action !== 'skipped') log.info(r, 'drip');
       }
     } catch (err) {
       log.error({ err: (err as Error).message }, 'tick failed');
     }
   }
+  ui?.close();
   queue.close();
 }
 

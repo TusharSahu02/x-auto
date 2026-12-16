@@ -52,6 +52,15 @@ Tick boxes as you go. One milestone at a time. After each milestone: `npm run ty
 - [ ] Verify X endpoints against current X docs on first live call (`api.x.com/2/tweets`, `/2/oauth2/token`)
 - [ ] Daily roundup thread (deferred), image attachments (deferred)
 
+## UI — local dashboard (built)
+- [x] Server-rendered dashboard in the bot process: Queue, Add a tweet, Sources, Settings, Style, Controls
+- [x] Login token, 127.0.0.1 only, Host/Origin checks, escaped output
+- [x] config.yaml editing that keeps comments and validates before writing; per-source `enabled` flag
+- [x] Tweet reader via `agent-reach read` (not the X search API); style examples from tweet links
+- [x] Bot re-reads config each tick; 138 tests; HTTP smoke test of all pages
+- [ ] Live check in a browser by the owner; "Add a tweet" with a real LLM key
+- [ ] Not built: roundup thread, image cards, per-source stats/history
+
 ## M3 — Rewrite engine
 - [x] `llm/client.ts` interface + OpenAI-compatible provider (DeepSeek default) via env
 - [x] `style.md` loader + prompt builder (style, examples, per-source instructions, credit rule, 280-char cap)

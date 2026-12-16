@@ -49,6 +49,7 @@ const imageModeSchema = z.enum(['auto', 'none', 'ask']);
 export interface SourceEntry {
   url: string;
   weight: number;
+  enabled: boolean;
   instructions?: string | undefined;
   min_likes?: number | undefined;
   image?: z.infer<typeof imageModeSchema> | undefined;
@@ -62,11 +63,12 @@ const sourceEntrySchema = z
       url: z.string().url(),
       instructions: z.string().optional(),
       weight: z.number().positive().default(1),
+      enabled: z.boolean().default(true),
       min_likes: z.number().int().nonnegative().optional(),
       image: imageModeSchema.optional(),
     }),
   ])
-  .transform((v): SourceEntry => (typeof v === 'string' ? { url: v, weight: 1 } : v));
+  .transform((v): SourceEntry => (typeof v === 'string' ? { url: v, weight: 1, enabled: true } : v));
 
 const sourcesSchema = z.object({
   x_profiles: z.array(sourceEntrySchema).default([]),

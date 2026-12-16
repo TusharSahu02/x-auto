@@ -72,6 +72,8 @@ export class QueueStore {
 
   constructor(path: string) {
     this.db = new Database(path);
+    this.db.pragma('journal_mode = WAL'); // the bot, the collector and the UI share this file
+    this.db.pragma('busy_timeout = 5000');
     this.db.exec(`
       CREATE TABLE IF NOT EXISTS queue (
         id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -112,6 +114,25 @@ export class QueueStore {
   get(id: number): QueueItem | null {
     const r = this.db.prepare('SELECT * FROM queue WHERE id = ?').get(id) as Row | undefined;
     return r ? toItem(r) : null;
+  }
+
+  list(statuses: Status[], limit: number): QueueItem[] {
+    const marks = statuses.map(() => '?').join(',');
+    const rows = this.db.prepare(`SELECT * FROM queue WHERE status IN (${marks}) ORDER BY id DESC LIMIT ?`).all(...statuses, limit) as Row[];
+    return rows.map(toItem);
+  }
+
+  /** A live or posted item that already shares this link (rejected/expired/failed ones do not count). */
+  findByLink(link: string): QueueItem | null {
+    const r = this.db
+      .prepare(`SELECT * FROM queue WHERE links LIKE ? AND status IN ('pending_approval', 'approved', 'posted') LIMIT 1`)
+      .get(`%${JSON.stringify(link)}%`) as Row | undefined;
+    return r ? toItem(r) : null;
+  }
+
+  recentTexts(limit: number): string[] {
+    const rows = this.db.prepare(`SELECT text FROM queue WHERE status IN ('posted', 'approved') ORDER BY id DESC LIMIT ?`).all(limit) as { text: string }[];
+    return rows.map((r) => r.text);
   }
 
   findByTelegramMessage(messageId: number): QueueItem | null {
