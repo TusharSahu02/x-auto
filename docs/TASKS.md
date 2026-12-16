@@ -3,12 +3,12 @@
 Tick boxes as you go. One milestone at a time. After each milestone: `npm run typecheck && npm run test`, then summarize.
 
 ## M0 — Scaffold
-- [ ] `git init`, `.gitignore` (node_modules, .env, *.db, dist, .wrangler, agent-reach session data)
-- [ ] Root `package.json` with npm workspaces (`apps/*`, `packages/*`), `tsconfig.base.json` (strict, ESM, ES2022)
-- [ ] ESLint + Prettier + Vitest setup
-- [ ] `packages/shared`: `types.ts`, zod schemas, `loadConfig(path)` that validates `config.yaml`
-- [ ] Unit tests for config validation (valid, missing field, bad URL)
-- [ ] `README.md` quickstart
+- [x] `git init`, `.gitignore` (node_modules, .env, *.db, dist, .wrangler, agent-reach session data)
+- [x] Root `package.json` with npm workspaces (`apps/*`, `packages/*`), `tsconfig.base.json` (strict, ESM, ES2022)
+- [x] ESLint + Prettier + Vitest setup
+- [x] `packages/shared`: `types.ts`, zod schemas, `loadConfig(path)` that validates `config.yaml`
+- [x] Unit tests for config validation (valid, missing field, bad URL)
+- [x] `README.md` quickstart
 
 ## M1 — Collector with official APIs (dry-run)
 - [ ] CLI: `npm run collect -- [--live] [--source reddit|hn|github|x]`

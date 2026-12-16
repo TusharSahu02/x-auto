@@ -4,11 +4,11 @@
 > Last updated: 2026-12-16 · Branch: `main`
 
 ## Overall progress
-**Milestones done: 0 / 9** (M0 in progress) · Estimated overall: ~5%
+**Milestones done: 1 / 9** (M0 done, M1 next) · Estimated overall: ~11%
 
 | # | Milestone | Status | Progress |
 |---|---|---|---|
-| M0 | Scaffold, shared types, config loader | 🟡 In progress | 80% |
+| M0 | Scaffold, shared types, config loader | 🟢 Done | 100% |
 | M1 | Collector: Reddit/HN/GitHub, dedupe, filter, rank | ⚪ Not started | 0% |
 | M2 | Agent Reach (X) adapter | ⚪ Not started | 0% |
 | M3 | Rewrite engine (style, fact check, anti-copy) | ⚪ Not started | 0% |
@@ -21,7 +21,7 @@
 Legend: ⚪ not started · 🟡 in progress · 🟢 done · 🔴 blocked
 
 ## Right now
-- **Active task:** M0 — verify install, typecheck, tests, lint, then commit.
+- **Active task:** M1 — pure pipeline functions (filter, rank, dedupe, similarity) with tests, then sources + CLI.
 - **Next up:** M1 — Reddit/HN/GitHub sources, dedupe, filter, rank.
 
 ## Blockers / needs from owner
@@ -46,7 +46,7 @@ Legend: ⚪ not started · 🟡 in progress · 🟢 done · 🔴 blocked
 | 2026-12-16 | Typecheck via `tsc --noEmit -p tsconfig.json` (root), not `tsc -b` |
 
 ## Environment notes
-- Node v22.19.0, npm 8.19.3, git 2.48.1. Default `python` is 2.7.18; **use `python3` (3.8.10)**. Agent Reach may need a newer Python — check at M2.
+- Default shell Node is v18.13.0 (works for now); Node 22.19.0 is available via nvm — run `nvm use` (`.nvmrc` = 22) before deploy/wrangler work. npm 8.19.3, git 2.48.1. Default `python` is 2.7.18; **use `python3` (3.8.10)**. Agent Reach may need a newer Python — check at M2.
 - No Docker available.
 - Workspace: `/home/tushar/Tushar/F-Projects/x-auto`
 
@@ -55,6 +55,7 @@ Legend: ⚪ not started · 🟡 in progress · 🟢 done · 🔴 blocked
 - X free-tier limits may change; verify before M5.
 
 ## Changelog (newest first)
+- 2026-12-16 — M0 done: npm workspaces, strict TS, vitest, eslint, prettier, `@x-auto/shared` (zod schemas, config loader), 7 tests passing.
 - 2026-12-16 — Project docs written (PRD, ARCHITECTURE, TASKS, SECURITY, CLAUDE.md), config + style templates.
 - 2026-12-16 — `git init`, M0 scaffold started.
 
