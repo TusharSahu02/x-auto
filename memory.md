@@ -1,0 +1,64 @@
+# memory.md — project tracker (read this at the start of every session)
+
+> Single source of truth for progress. **Update this file in the same commit as the work it describes.**
+> Last updated: 2026-12-16 · Branch: `main`
+
+## Overall progress
+**Milestones done: 0 / 9** (M0 in progress) · Estimated overall: ~5%
+
+| # | Milestone | Status | Progress |
+|---|---|---|---|
+| M0 | Scaffold, shared types, config loader | 🟡 In progress | 80% |
+| M1 | Collector: Reddit/HN/GitHub, dedupe, filter, rank | ⚪ Not started | 0% |
+| M2 | Agent Reach (X) adapter | ⚪ Not started | 0% |
+| M3 | Rewrite engine (style, fact check, anti-copy) | ⚪ Not started | 0% |
+| M4 | Worker: D1 queue + Telegram approval | ⚪ Not started | 0% |
+| M5 | Drip poster + X API | ⚪ Not started | 0% |
+| M6 | Daily roundup thread | ⚪ Not started | 0% |
+| M7 | Images (template cards) | ⚪ Not started | 0% |
+| M8 | Deploy + runbook | ⚪ Not started | 0% |
+
+Legend: ⚪ not started · 🟡 in progress · 🟢 done · 🔴 blocked
+
+## Right now
+- **Active task:** M0 — verify install, typecheck, tests, lint, then commit.
+- **Next up:** M1 — Reddit/HN/GitHub sources, dedupe, filter, rank.
+
+## Blockers / needs from owner
+- [ ] Fill in `style.md` (3–5 real example posts) — needed before M3.
+- [ ] Provide X profile URLs for `config.yaml` — needed before M2 testing.
+- [ ] Create a **throwaway X account** for Agent Reach — needed for M2.
+- [ ] Reddit app credentials (client id/secret) — needed for M1 live runs.
+- [ ] LLM API key (DeepSeek default) — needed for M3.
+- [ ] X developer app (OAuth 2.0, write access) — needed for M5.
+- [ ] Telegram bot token + owner ID — needed for M4.
+- [ ] Cloudflare account — needed for M4 deploy.
+
+## Decisions log
+| Date | Decision |
+|---|---|
+| 2026-12-16 | Monorepo, npm workspaces, TypeScript strict, Node 22 |
+| 2026-12-16 | Collector on owner's PC (or Oracle free VM); posting side on Cloudflare Worker + D1 |
+| 2026-12-16 | Read X via Agent Reach on throwaway account; post via official X API on main account |
+| 2026-12-16 | Rewrite required, attribution default, no source images, dry-run default |
+| 2026-12-16 | Posting: drip single tweets (every 3h, 09–21 IST) + daily roundup at 21:30 IST |
+| 2026-12-16 | LLM default: DeepSeek via OpenAI-compatible API |
+| 2026-12-16 | Typecheck via `tsc --noEmit -p tsconfig.json` (root), not `tsc -b` |
+
+## Environment notes
+- Node v22.19.0, npm 8.19.3, git 2.48.1. Default `python` is 2.7.18; **use `python3` (3.8.10)**. Agent Reach may need a newer Python — check at M2.
+- No Docker available.
+- Workspace: `/home/tushar/Tushar/F-Projects/x-auto`
+
+## Known issues / risks
+- Agent Reach CLI output shape is unverified; M2 starts by capturing real fixtures.
+- X free-tier limits may change; verify before M5.
+
+## Changelog (newest first)
+- 2026-12-16 — Project docs written (PRD, ARCHITECTURE, TASKS, SECURITY, CLAUDE.md), config + style templates.
+- 2026-12-16 — `git init`, M0 scaffold started.
+
+## How to update this file
+1. After finishing a task: tick it in `docs/TASKS.md`, update the milestone % and "Right now" here.
+2. Add a Changelog line. Add any new decision to the Decisions log.
+3. Commit docs together with the code (Conventional Commits).

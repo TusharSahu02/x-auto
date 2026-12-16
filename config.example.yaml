@@ -1,0 +1,67 @@
+# x-auto configuration. Copy to config.yaml and edit.
+# Validated at startup by packages/shared (zod).
+
+niche: "software engineering, AI/ML, web dev, developer tools, open source"
+
+sources:
+  x_profiles:                     # read via agent-reach (throwaway account, best-effort)
+    - url: https://x.com/someaccount
+      instructions: "short punchy take"
+      weight: 1.0
+    - https://x.com/another
+  reddit_users:
+    - https://reddit.com/user/example
+  subreddits: [programming, webdev, MachineLearning, technology]
+  hackernews: true
+  github_trending: true
+  blocklist: []                   # handles to never use
+
+filters:
+  min_likes: 50
+  min_reddit_score: 200
+  max_age_hours: 24
+  skip_replies: true
+  skip_reposts: true
+  languages: [en]
+  keywords_include: [AI, Node, TypeScript, LLM, open source]
+  keywords_exclude: [giveaway, airdrop, crypto]
+  min_relevance: 6                # LLM relevance 1-10
+  keep_top_per_run: 12
+
+rewrite:
+  style_file: style.md
+  keep_facts: true
+  credit: via_handle              # via_handle | link | none
+  max_length: 280
+  max_similarity_to_source: 0.6
+  llm:
+    provider: openai_compatible   # base URL + key from env
+    temperature: 0.7
+
+image:
+  mode: ask                       # auto | none | ask
+  type: template_card             # template_card | ai_illustration
+  template: default
+  brand:
+    primary: "#0F172A"
+    accent: "#38BDF8"
+    font: Inter
+
+schedule:
+  timezone: Asia/Kolkata
+  scraper_times: ["08:00", "13:00", "19:00"]   # enforced by OS cron on the collector machine
+  drip_every_hours: 3
+  drip_window: ["09:00", "21:00"]
+  roundup_time: "21:30"
+
+queue:
+  expire_after_hours: 24
+  roundup_items: 5
+  roundup_min_items: 3
+  exclude_already_posted: true
+
+posting:
+  enabled: true
+  require_approval: true
+  max_per_day: 14
+  max_per_month: 450              # stay under X free-tier limit; verify current limit
