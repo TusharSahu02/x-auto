@@ -4,7 +4,7 @@
 > Last updated: 2026-12-16 · Branch: `main`
 
 ## Overall progress
-**Milestones done: 4 / 9** (M0, M1, M2, M3 done; X read path verified live) · Estimated overall: ~48%
+**Code complete for the local-only X flow; live verification pending** · Estimated overall: ~75% (roundup thread, images, deploy docs deferred)
 
 | # | Milestone | Status | Progress |
 |---|---|---|---|
@@ -21,13 +21,14 @@
 Legend: ⚪ not started · 🟡 in progress · 🟢 done · 🔴 blocked
 
 ## Right now
-- **Owner direction:** X only. Share **useful-link tweets** from 4 profiles (Ethanm876, stopslopai, neropursue, arpit_bhayani), rewritten, **posted only after Telegram approval**.
-- **Done this session (2026-12-16 ~07:30):** link gate (M2b), X search mode, accounts added to local `config.yaml`, approval guardrail enforced in config schema. 87 tests.
-- **X is rate-limited (HTTP 429, 15-30 min cooldown)** after my testing burst. Do NOT retry until ~08:00 IST. Then run once: `nvm use 22 && npm run collect -- --source x`.
-- **Active task:** Telegram approval flow + X posting (`XClient`, OAuth 2.0 PKCE). Hosting decision still open: local-only (simplest) vs Cloudflare Worker.
-- **Style examples:** `style.md` still link-only; fetch text later (rate-limit permitting).
+- **Hosting decision: local-only** (chosen 2026-12-16 07:17 IST). No Cloudflare for now.
+- **Built (07:40):** SQLite queue, Telegram approval bot, X OAuth2 PKCE client, drip poster, `collect --live`. 118 tests pass against fakes. NOT yet run against real Telegram/X.
+- **Next (owner):** follow `docs/SETUP.md`: BotFather token + user id, X dev app + `npm run x-auth`, LLM key, fill `style.md` text, then `npm run collect -- --live` and `npm run bot`.
+- **X read rate limit** from earlier testing should have cleared; run the live collector once, not repeatedly.
+- **Deferred:** roundup thread, image cards, Cloudflare migration.
 
 ## Blockers / needs from owner
+- [ ] `.env`: TELEGRAM_BOT_TOKEN, TELEGRAM_OWNER_ID, X_CLIENT_ID (+secret), LLM_API_KEY. Then `npm run x-auth`.
 - [ ] Fill in `style.md` (3–5 real example posts) — needed before M3.
 - [ ] Provide X profile URLs for `config.yaml` — needed before M2 testing.
 - [x] Agent Reach installed and X timelines working (owner did this 2026-12-16).
@@ -58,6 +59,10 @@ Legend: ⚪ not started · 🟡 in progress · 🟢 done · 🔴 blocked
 - Workspace: `/home/tushar/Tushar/F-Projects/x-auto`
 
 ## Known issues / risks
+- X endpoints/scopes (`api.x.com/2/tweets`, `/2/oauth2/token`, `users/me`) are coded from memory of the X API v2 docs and untested live: first real post may need a tweak. Free tier write limits may change.
+- `queue.expire_after_hours` (24h) also expires approved-but-unposted items; with a 3h drip, approve only as many as can post in a day (or raise it).
+- Bot and collector must both run under Node 22; bot must stay running for approvals to take effect.
+- Items rejected or ignored are marked seen, so the same link is never offered twice.
 - **List tweets** ("14 repos: 1... 2...") are condensed to the top `max_links` (3) links in a single tweet. A thread for full lists is not built yet.
 - t.co resolver (`HEAD`, manual redirect) verified with curl but not yet through the Node code path live (rate limit).
 - Search `since:` has day granularity; exact age is enforced by the filter.
@@ -76,6 +81,7 @@ Legend: ⚪ not started · 🟡 in progress · 🟢 done · 🔴 blocked
 - X free-tier limits may change; verify before M5.
 
 ## Changelog (newest first)
+- 2026-12-16 — Local-only approval + posting: `queue/store`, `telegram/api`, `bot/{handler,notify,render}`, `poster` (dripOnce), `x/{oauth,tokens,client}`, `bot.ts`, `x-auth.ts`, `collect --live` queues to Telegram. Approval is structurally enforced (only `approve()` sets approved; poster reads only approved). docs/SETUP.md.
 - 2026-12-16 — M2b: resource-link gate. `pipeline/links.ts` (t.co resolver, cleaning, relabel), `fetchXSearch`, `tweetLength` (URL=23), link-aware budget/credit, `contains_url` reject, usefulness prompt, SeenStore remembers links, schema forbids `require_approval:false`, stop on 429. Search output differs from timeline (`views` is a string, no `is_retweet`).
 - 2026-12-16 — M2 done: `sources/agentReach.ts` (execFile arg arrays, handle validation, zod-parsed envelope, auth-error detection, jitter), real fixture `test/fixtures/x-tweets.json`, wired into `runCollector`, X reported failed when all profiles fail. Rebuilt better-sqlite3 for Node 22. Live run OK.
 - 2026-12-16 — Owner added 6 example tweet links to `style.md`; added link-only example detection (warns in `--rewrite`). 56 tests pass.

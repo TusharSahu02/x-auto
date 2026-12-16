@@ -15,6 +15,10 @@ config.example.yaml   Owner-editable config (watch-list, schedule, rewrite, imag
 style.md              Owner's writing style guide used in every rewrite prompt.
 ```
 
+## Hosting decision (2026-12-16): LOCAL-ONLY
+No Cloudflare Worker for now. One machine runs: (1) the collector via cron (`npm run collect -- --live`), (2) the long-running bot (`npm run bot`): Telegram long-poll for approvals + the drip poster. State is SQLite (`queue.db`). The Worker/D1 sections of the docs describe a possible later migration, not current work.
+Key files: `apps/collector/src/{queue/store,telegram/api,bot/handler,bot/notify,poster,bot,x/client,x/oauth,x-auth}.ts`. See docs/SETUP.md.
+
 ## Tech stack
 - TypeScript (strict), Node 22, npm workspaces, ESM.
 - Collector: `better-sqlite3` for local dedupe cache, `zod`, `yaml`, `pino`, `node-cron` is NOT used (use OS cron / Task Scheduler).

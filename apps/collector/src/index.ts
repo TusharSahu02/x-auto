@@ -7,6 +7,9 @@ import { llmFromEnv } from './llm/client.js';
 import { loadStyle, rewriteBatch } from './pipeline/rewrite.js';
 import { SeenStore } from './pipeline/dedupe.js';
 import { runCollector, type SourceName } from './run.js';
+import { enqueueAndNotify } from './bot/notify.js';
+import { QueueStore } from './queue/store.js';
+import { HttpTelegramApi } from './telegram/api.js';
 
 const SOURCES: SourceName[] = ['reddit', 'hn', 'github', 'x'];
 
@@ -15,7 +18,10 @@ function parseArgs(argv: string[]) {
   for (let i = 0; i < argv.length; i++) {
     const a = argv[i] as string;
     const next = () => argv[++i];
-    if (a === '--live') args.live = true;
+    if (a === '--live') {
+      args.live = true;
+      args.rewrite = true; // live = rewrite, queue and send drafts to Telegram for approval
+    }
     else if (a === '--rewrite') args.rewrite = true;
     else if (a === '--source' || a.startsWith('--source=')) {
       const v = a.includes('=') ? a.split('=')[1] : next();
@@ -37,6 +43,13 @@ async function main() {
   const configPath = resolve(root, args.config ?? (existsSync(resolve(root, 'config.yaml')) ? 'config.yaml' : 'config.example.yaml'));
   if (configPath.endsWith('config.example.yaml')) log.warn('config.yaml not found, using config.example.yaml');
   const cfg = loadConfig(configPath);
+
+  const tgToken = process.env.TELEGRAM_BOT_TOKEN;
+  const ownerId = Number(process.env.TELEGRAM_OWNER_ID);
+  if (live) {
+    const missing = [!process.env.LLM_API_KEY && 'LLM_API_KEY', !tgToken && 'TELEGRAM_BOT_TOKEN', !(ownerId > 0) && 'TELEGRAM_OWNER_ID'].filter(Boolean);
+    if (missing.length) throw new Error(`--live needs ${missing.join(', ')} in .env`);
+  }
 
   const store = new SeenStore(resolve(root, 'collector-cache.db'));
   try {
@@ -86,17 +99,37 @@ async function main() {
           minRelevance: cfg.filters.min_relevance,
           instructionsFor: (p) => instr.get(p.authorHandle.toLowerCase()),
         });
-        console.log(`\nDrafts (${drafts.length}) - preview only, nothing is posted:\n`);
+        console.log(`\nDrafts (${drafts.length})${live ? '' : ' - preview only'}:\n`);
         drafts.forEach((d, i) => console.log(`#${i + 1} [${d.platform}] relevance=${d.relevance ?? '-'}\n${d.text}\n`));
         if (rejected.length) {
           console.log(`Rejected (${rejected.length}):`);
           for (const r of rejected) console.log(`  - ${r.post.platform}:${r.post.sourceId} ${r.reason}`);
         }
+
+        if (live) {
+          // Queue as pending_approval and send to Telegram. Nothing is approved or posted here.
+          const queue = new QueueStore(resolve(root, 'queue.db'));
+          try {
+            const res = await enqueueAndNotify(drafts, {
+              queue,
+              api: new HttpTelegramApi(tgToken as string),
+              chatId: ownerId,
+              now: new Date(),
+              expireAfterHours: cfg.queue.expire_after_hours,
+            });
+            // everything seen this run is remembered (links too), so rejected/low-value posts are not re-scored next run
+            store.markSeen(ranked.map((r) => r.post));
+            console.log(`\nSent ${res.queued} draft(s) to Telegram for approval (${res.duplicates} already queued).`);
+            for (const e of res.errors) console.log(`  Telegram error ${e} (the bot resends on start)`);
+          } finally {
+            queue.close();
+          }
+        }
       }
     }
 
     if (live) {
-      console.log('\n--live: pushing to the Worker is not implemented yet (M4). Nothing was pushed or marked as seen.');
+      console.log('Nothing is posted until you approve it in Telegram.');
     } else {
       console.log('\nDry run: nothing pushed, nothing marked as seen.');
     }

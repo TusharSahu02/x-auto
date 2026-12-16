@@ -16,3 +16,4 @@ sessions/
 *.cookies
 
 tmp/
+.x-tokens.json

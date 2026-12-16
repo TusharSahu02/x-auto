@@ -41,6 +41,17 @@ Tick boxes as you go. One milestone at a time. After each milestone: `npm run ty
 - [x] Stop on HTTP 429 (no retries, no fallback)
 - [ ] Live verification of the full gate on real accounts (blocked by X rate limit, retry in 15-30 min)
 
+## M4-local — Telegram approval + X posting, local-only (built against fakes)
+- [x] SQLite queue (`queue.db`): pending_approval -> approved -> posted, reject/expire/fail; only the bot can approve
+- [x] Telegram bot (long-poll): Approve / Reject / edit-by-reply / `/status /queue /pause /resume`; owner-only
+- [x] `collect --live`: rewrite, queue, send drafts to Telegram, mark seen. Never posts.
+- [x] X client: OAuth 2.0 PKCE (`npm run x-auth`), token refresh + rotation, `POST /2/tweets`
+- [x] Drip poster: 09:00-21:00 IST window, every 3h, daily/monthly caps, pause, 429 backoff, retries, failure alerts
+- [x] 118 tests (fake Telegram + fake X); docs/SETUP.md
+- [ ] LIVE verification: Telegram bot token + owner id, X app + `npm run x-auth`, first real post (owner)
+- [ ] Verify X endpoints against current X docs on first live call (`api.x.com/2/tweets`, `/2/oauth2/token`)
+- [ ] Daily roundup thread (deferred), image attachments (deferred)
+
 ## M3 — Rewrite engine
 - [x] `llm/client.ts` interface + OpenAI-compatible provider (DeepSeek default) via env
 - [x] `style.md` loader + prompt builder (style, examples, per-source instructions, credit rule, 280-char cap)
