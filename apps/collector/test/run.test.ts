@@ -65,6 +65,9 @@ describe('sources (fake network)', () => {
   });
 });
 
+const fakeX = async () =>
+  JSON.stringify({ ok: true, items: [{ raw: { id: 'x1', author: 'someone', text: 'New AI coding agent ships today', likes: 400, retweets: 50, replies: 20, is_retweet: false, created_at: 'Wed Dec 16 09:00:00 +0000 2026', url: 'https://x.com/someone/status/x1', media_urls: [] } }] });
+
 describe('runCollector', () => {
   const cfg = parseConfig({
     niche: 'tech',
@@ -76,26 +79,49 @@ describe('runCollector', () => {
 
   it('runs end to end: filters, dedupes the HN/Reddit same-URL story, ranks, skips X', async () => {
     const store = new SeenStore(':memory:');
-    const { ranked, summary } = await runCollector(cfg, { store, env, now, fetch: fakeFetch() });
+    const { ranked, summary } = await runCollector(cfg, { store, env, now, fetch: fakeFetch(), runCli: fakeX, xDelayMs: () => 0 });
     const ids = ranked.map((r) => `${r.post.platform}:${r.post.sourceId}`);
     // HN item 1 and Reddit r1 share the same external URL -> only the higher-ranked survives
     expect(ids.filter((i) => i.startsWith('hn:') || i.startsWith('reddit:'))).toHaveLength(1);
     expect(ids).toContain('github:9');
-    expect(summary.sources.find((s) => s.source === 'x')?.status).toBe('skipped');
+    expect(summary.sources.find((s) => s.source === 'x')?.status).toBe('ok');
+    expect(ids.some((i) => i.startsWith('x:'))).toBe(true);
     expect(summary.kept).toBe(ranked.length);
   });
 
   it('one failing source does not abort the run', async () => {
     const store = new SeenStore(':memory:');
     const f = fakeFetch({ 'api.github.com': () => json({}, 500) });
-    const { summary, ranked } = await runCollector(cfg, { store, env, now, fetch: f });
+    const { summary, ranked } = await runCollector(cfg, { store, env, now, fetch: f, runCli: fakeX, xDelayMs: () => 0 });
     expect(summary.sources.find((s) => s.source === 'github')?.status).toBe('failed');
     expect(ranked.length).toBeGreaterThan(0);
   });
 
   it('skips Reddit when credentials are missing', async () => {
     const store = new SeenStore(':memory:');
-    const { summary } = await runCollector(cfg, { store, env: {}, now, fetch: fakeFetch() });
+    const { summary } = await runCollector(cfg, { store, env: {}, now, fetch: fakeFetch(), runCli: fakeX, xDelayMs: () => 0 });
     expect(summary.sources.find((s) => s.source === 'reddit')?.status).toBe('skipped');
+  });
+});
+
+describe('runCollector X failures', () => {
+  const cfg = parseConfig({ niche: 'tech', sources: { x_profiles: ['https://x.com/someone'], hackernews: true } });
+  const now = new Date('2026-12-16T11:00:00Z');
+
+  it('X login failure is reported but HN still works', async () => {
+    const store = new SeenStore(':memory:');
+    const runCli = async () => JSON.stringify({ ok: false, items: [], error: { message: 'login required' } });
+    const { summary } = await runCollector(cfg, { store, env: {}, now, fetch: fakeFetch(), runCli, xDelayMs: () => 0 });
+    const x = summary.sources.find((s) => s.source === 'x');
+    expect(x?.status).toBe('failed');
+    expect(x?.note).toContain('agent-reach login twitter');
+    expect(summary.sources.find((s) => s.source === 'hn')?.status).toBe('ok');
+  });
+
+  it('reports X as failed when every profile fails', async () => {
+    const store = new SeenStore(':memory:');
+    const runCli = async () => JSON.stringify({ ok: false, items: [], error: { message: 'OpenCLI requires Node.js >= 20' } });
+    const { summary } = await runCollector(cfg, { store, env: {}, now, fetch: fakeFetch(), runCli, xDelayMs: () => 0, only: 'x' });
+    expect(summary.sources.find((s) => s.source === 'x')?.status).toBe('failed');
   });
 });

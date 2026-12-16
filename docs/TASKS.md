@@ -22,14 +22,14 @@ Tick boxes as you go. One milestone at a time. After each milestone: `npm run ty
 - [x] Run summary log per source
 
 ## M2 — Agent Reach (X) adapter
-- [ ] Check `python3 --version` (default `python` on this machine is 2.7; do not use it)
-- [ ] Install Agent Reach following its official GitHub install doc only (not PyPI `agent-reach`, which is a different project)
-- [ ] Log in with the THROWAWAY X account only
-- [ ] Run `agent-reach channels` and X profile/search commands; **save real outputs** to `apps/collector/test/fixtures/`
-- [ ] Write parser to `RawPost` against those fixtures (zod-validated)
-- [ ] `AgentReachAuthError` handling, 60s timeout, 3-10s jitter between profiles
-- [ ] Fail-soft integration into the collector
-- [ ] Tests using fixtures (no live calls)
+- [x] Check `python3 --version` (default `python` on this machine is 2.7; do not use it)
+- [x] Install Agent Reach following its official GitHub install doc only (not PyPI `agent-reach`, which is a different project)
+- [x] Log in with the THROWAWAY X account only
+- [x] Run `agent-reach channels` and X profile/search commands; **save real outputs** to `apps/collector/test/fixtures/`
+- [x] Write parser to `RawPost` against those fixtures (zod-validated)
+- [x] `AgentReachAuthError` handling, 60s timeout, 3-10s jitter between profiles
+- [x] Fail-soft integration into the collector
+- [x] Tests using fixtures (no live calls)
 
 ## M3 — Rewrite engine
 - [x] `llm/client.ts` interface + OpenAI-compatible provider (DeepSeek default) via env

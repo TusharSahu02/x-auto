@@ -10,6 +10,7 @@ import { filterPosts } from './pipeline/filter.js';
 import { fetchGithubTrending } from './sources/github.js';
 import { fetchHackerNews, type Fetcher } from './sources/hackernews.js';
 import { fetchReddit } from './sources/reddit.js';
+import { fetchXProfiles, type RunCli } from './sources/agentReach.js';
 
 export type SourceName = 'reddit' | 'hn' | 'github' | 'x';
 
@@ -34,6 +35,9 @@ export interface RunDeps {
   now?: Date;
   fetch?: Fetcher;
   only?: SourceName | undefined;
+  /** override the agent-reach CLI runner (tests) */
+  runCli?: RunCli;
+  xDelayMs?: () => number;
   log?: { info: (o: object, m?: string) => void; warn: (o: object, m?: string) => void };
 }
 
@@ -111,10 +115,22 @@ export async function runCollector(cfg: Config, deps: RunDeps): Promise<RunResul
     }
   }
 
-  // X via Agent Reach arrives in M2
+  // X via Agent Reach (throwaway account, best-effort: failures never abort the run)
   if (want('x')) {
-    if (cfg.sources.x_profiles.length > 0) skip('x', 'agent-reach adapter not built yet (M2)');
-    else skip('x', 'no x_profiles configured');
+    const profiles = cfg.sources.x_profiles.map((e) => e.url);
+    if (profiles.length === 0) skip('x', 'no x_profiles configured');
+    else {
+      await track('x', async () => {
+        const { posts, errors, authFailed } = await fetchXProfiles(profiles, {
+          ...(deps.runCli ? { run: deps.runCli } : {}),
+          ...(deps.xDelayMs ? { delayMs: deps.xDelayMs } : {}),
+        });
+        if (authFailed) throw new Error(`X login required, run: agent-reach login twitter (${errors.join('; ')})`);
+        // every profile failed -> report the source as failed, not "ok with 0 posts"
+        if (posts.length === 0 && errors.length > 0) throw new Error(errors.join('; '));
+        return { posts, ...(errors.length ? { note: errors.join('; ') } : {}) };
+      });
+    }
   }
 
   // Per-source overrides keyed by handle

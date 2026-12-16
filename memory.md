@@ -4,13 +4,13 @@
 > Last updated: 2026-12-16 · Branch: `main`
 
 ## Overall progress
-**Milestones done: 3 / 9** (M0, M1, M3 done; M4 next; M2 blocked on owner) · Estimated overall: ~36%
+**Milestones done: 4 / 9** (M0, M1, M2, M3 done; X read path verified live) · Estimated overall: ~48%
 
 | # | Milestone | Status | Progress |
 |---|---|---|---|
 | M0 | Scaffold, shared types, config loader | 🟢 Done | 100% |
 | M1 | Collector: Reddit/HN/GitHub, dedupe, filter, rank | 🟢 Done (Reddit/GitHub verified with fakes only; HN verified live) | 100% |
-| M2 | Agent Reach (X) adapter | ⚪ Not started (blocked on owner: throwaway X account) | 0% |
+| M2 | Agent Reach (X) adapter | 🟢 Done, verified live on a real profile | 100% |
 | M3 | Rewrite engine (style, fact check, anti-copy) | 🟢 Done (tested with fake LLM; not yet run against a real LLM) | 100% |
 | M4 | Worker: D1 queue + Telegram approval | ⚪ Not started | 0% |
 | M5 | Drip poster + X API | ⚪ Not started | 0% |
@@ -21,19 +21,15 @@
 Legend: ⚪ not started · 🟡 in progress · 🟢 done · 🔴 blocked
 
 ## Right now
-- **Agent Reach status (2026-12-16 06:50):** v1.6.2 installed, `twitter` channel added (OpenCLI 2.0.3). **Blocker:** OpenCLI needs Node >= 20 but the default shell is Node 18.13 -> `twitter tweets` fails with UPSTREAM_BROKEN. Fix: run under Node 22 (`nvm use 22`, or make it the nvm default). Retry pending (tool has a ~2 min cooldown after a failure).
-- `agent-reach read <x.com status url>` works WITHOUT login (web/jina backend) but returns one big messy markdown blob incl. replies; needs a cleaner parser (or use `twitter thread` once login works). Login for timelines (`agent-reach login twitter`) not confirmed done.
-- **Owner direction (2026-12-16 06:35 IST):** focus on **Twitter/X only** for now: scrape X, post to X. Reddit/HN/GitHub code stays but is not the priority.
-- **Style examples:** `style.md` now has 6 example tweets as links only. The LLM cannot open links and neither can I (X pages are not fetchable), so they teach it nothing yet. Need the tweet text pasted, or fetch via Agent Reach once installed.
-- **Agent Reach is NOT installed** on this machine (`agent-reach` not found, no pipx; python3 is 3.8.10, may be too old). Install doc could not be fetched from here; install must follow the official GitHub README.
-- **Active task:** M4 — Cloudflare Worker: D1 schema, `POST /api/queue`, Telegram approval, collector push + outbox.
-- **Next up:** M5 drip poster (needs X developer app for live use; build against a fake `XClient`). M2 is waiting on the throwaway X account + `agent-reach` install.
-- **Order change:** M3 and M4 do not depend on M2, so they go first; M2 follows once the owner provides the X account.
+- **Owner direction:** X only for now: scrape X, post to X.
+- **Active task:** X posting. Build `XClient` (official X API v2, OAuth 2.0 PKCE, token refresh, tweet + thread) against a fake client, then decide hosting (local-only vs Cloudflare Worker; local-only recommended for X-only).
+- **Verified live (2026-12-16 06:58):** `npm run collect -- --source x` fetched 20 tweets from @arpit_bhayani, 15 passed filters, 12 ranked. Run it under **Node 22** (`nvm use 22`).
+- **Style examples:** `style.md` still has 6 link-only examples. Next: fetch their text (via `agent-reach read` or `twitter thread`) and paste into `style.md`.
 
 ## Blockers / needs from owner
 - [ ] Fill in `style.md` (3–5 real example posts) — needed before M3.
 - [ ] Provide X profile URLs for `config.yaml` — needed before M2 testing.
-- [ ] Create a **throwaway X account** for Agent Reach — needed for M2.
+- [x] Agent Reach installed and X timelines working (owner did this 2026-12-16).
 - [ ] Reddit app credentials (client id/secret) — needed for M1 live runs.
 - [ ] LLM API key (DeepSeek default) — needed for M3.
 - [ ] X developer app (OAuth 2.0, write access) — needed for M5.
@@ -60,6 +56,10 @@ Legend: ⚪ not started · 🟡 in progress · 🟢 done · 🔴 blocked
 - Workspace: `/home/tushar/Tushar/F-Projects/x-auto`
 
 ## Known issues / risks
+- **Node 22 required everywhere now** (OpenCLI needs >= 20; better-sqlite3 was rebuilt for 22). Default nvm alias is 22, but non-interactive shells may still pick 18: always `nvm use 22` first.
+- agent-reach pauses a failing backend for ~2 min (cooldown); don't retry in loops.
+- `isReply` for X is a heuristic (text starts with @mention); the CLI exposes no reply flag.
+- Quoted tweets / media are not used yet. Source media URLs are kept for reference only, never re-uploaded.
 - Rewrite engine has only run against a fake LLM. First real run: add `LLM_API_KEY` to `.env` and run `npm run collect -- --source hn --rewrite`.
 - Fact check covers numbers/versions/percentages only (plus anti-copy and recent-duplicate gates). Name/claim drift is caught by the Telegram approval step, not by code.
 - Credit line length is counted by raw characters (X counts URLs as 23), so link credits are slightly conservative.
@@ -70,6 +70,7 @@ Legend: ⚪ not started · 🟡 in progress · 🟢 done · 🔴 blocked
 - X free-tier limits may change; verify before M5.
 
 ## Changelog (newest first)
+- 2026-12-16 — M2 done: `sources/agentReach.ts` (execFile arg arrays, handle validation, zod-parsed envelope, auth-error detection, jitter), real fixture `test/fixtures/x-tweets.json`, wired into `runCollector`, X reported failed when all profiles fail. Rebuilt better-sqlite3 for Node 22. Live run OK.
 - 2026-12-16 — Owner added 6 example tweet links to `style.md`; added link-only example detection (warns in `--rewrite`). 56 tests pass.
 - 2026-12-16 — M3 done: `LlmClient` (OpenAI-compatible, DeepSeek default), prompt builder with injection-safe source block, fact check (numbers), anti-copy gate (<0.6), self-similarity gate, credit appended in code, relevance scoring, `--rewrite` CLI preview. 55 tests pass.
 - 2026-12-16 — M1 done: shared text/rank utils, collector filter, SQLite dedupe, Reddit/HN/GitHub sources, `npm run collect` CLI (dry-run). 36 tests pass; typecheck + lint clean. Live HN smoke run OK (40 fetched -> 4 kept).

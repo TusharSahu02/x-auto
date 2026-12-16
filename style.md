@@ -13,7 +13,6 @@
 - Lead with the insight or the surprising part, not the source.
 - Emojis: <0-1 per tweet / none>
 - Hashtags: <0-2 / none>
-- Credit line at the end, e.g. `via @handle` or the source link.
 - Line breaks allowed; no walls of text.
 
 ## Rules
