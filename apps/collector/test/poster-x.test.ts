@@ -51,6 +51,17 @@ describe('dripOnce', () => {
     expect(notes[0]).toContain('https://x.com/i/status/t1');
   });
 
+  it('on depleted X credits pauses posting and preserves the approved draft', async () => {
+    const q = approvedQueue();
+    const { x } = fakeX(() => new XApiError(402, 'X API 402: credits depleted', false));
+    const notes: string[] = [];
+    const result = await dripOnce({ queue: q, x, cfg: cfg(), now: noon, notify: async (t) => void notes.push(t) });
+    expect(result).toEqual({ action: 'skipped', reason: 'credits_depleted' });
+    expect(q.get(1)?.status).toBe('approved');
+    expect(q.getKv('paused')).toBe('1');
+    expect(notes[0]).toContain('credits are depleted');
+  });
+
   it('NEVER posts anything that was not approved', async () => {
     const q = new QueueStore(':memory:');
     q.enqueue(draft('1'), '2026-12-18T00:00:00Z', noon); // pending_approval

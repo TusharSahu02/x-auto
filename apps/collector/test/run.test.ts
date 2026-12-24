@@ -4,7 +4,9 @@ import { fetchHackerNews } from '../src/sources/hackernews.js';
 import { fetchGithubTrending } from '../src/sources/github.js';
 import { fetchReddit } from '../src/sources/reddit.js';
 import { runCollector } from '../src/run.js';
+import type { RunCli } from '../src/sources/agentReach.js';
 import { SeenStore } from '../src/pipeline/dedupe.js';
+import { ArchiveStore } from '../src/archive/store.js';
 
 function json(body: unknown, status = 200): Response {
   return new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json' } });
@@ -161,6 +163,58 @@ describe('runCollector link gate', () => {
     store.markSeen(first.ranked.map((r) => r.post), now);
     const second = await runCollector(cfg, { store, env: {}, now, runCli, resolver, xDelayMs: () => 0, only: 'x' });
     expect(second.ranked).toHaveLength(0);
+  });
+});
+
+describe('runCollector X backfill and archive', () => {
+  const cfg = parseConfig({
+    niche: 'tech',
+    sources: { x_profiles: ['https://x.com/a', 'https://x.com/b'], x_backfill_days: 7, x_incremental_hours: 24, x_search_chunk_size: 10 },
+    filters: { max_age_hours: 24 },
+  });
+  const now = new Date('2026-12-16T10:00:00Z');
+  const empty = JSON.stringify({ ok: true, items: [] });
+
+  it('backfills 7 days once, then switches to 1-day incremental searches', async () => {
+    const store = new SeenStore(':memory:');
+    const queries: string[] = [];
+    const runCli: RunCli = async (args) => { queries.push(args[2] ?? ''); return empty; };
+
+    const first = await runCollector(cfg, { store, env: {}, now, runCli, xDelayMs: () => 0, only: 'x' });
+    expect(first.summary.xBackfill).toBe(true);
+    expect(queries[0]).toContain('since:2026-12-09');
+    expect(store.getMeta('x_backfill_done')).toBe(now.toISOString());
+
+    const second = await runCollector(cfg, { store, env: {}, now, runCli, xDelayMs: () => 0, only: 'x' });
+    expect(second.summary.xBackfill).toBe(false);
+    expect(queries[1]).toContain('since:2026-12-15');
+  });
+
+  it('dry-run does not consume the one-time backfill', async () => {
+    const store = new SeenStore(':memory:');
+    const runCli: RunCli = async () => empty;
+    await runCollector(cfg, { store, env: {}, now, runCli, xDelayMs: () => 0, only: 'x', persistState: false });
+    expect(store.getMeta('x_backfill_done')).toBeNull();
+    const second = await runCollector(cfg, { store, env: {}, now, runCli, xDelayMs: () => 0, only: 'x', persistState: false });
+    expect(second.summary.xBackfill).toBe(true);
+  });
+
+  it('feeds unseen archived X posts within the backfill window and not older ones', async () => {
+    const store = new SeenStore(':memory:');
+    const archive = new ArchiveStore(':memory:');
+    const base = { authorHandle: 'a', url: 'https://x.com/a/status/', metrics: { likes: 500 }, media: [], isReply: false, isRepost: false };
+    archive.upsert([
+      { ...base, platform: 'x', sourceId: 'recent', url: 'https://x.com/a/status/recent', text: 'Free AI tool for devs', createdAt: '2026-12-13T10:00:00.000Z' },
+      { ...base, platform: 'x', sourceId: 'old', url: 'https://x.com/a/status/old', text: 'Very old AI tool', createdAt: '2026-12-01T10:00:00.000Z' },
+    ]);
+    const emptyRun: RunCli = async () => empty;
+    const first = await runCollector(cfg, { store, archive, env: {}, now, runCli: emptyRun, xDelayMs: () => 0, only: 'x' });
+    expect(first.ranked.map((r) => r.post.sourceId)).toEqual(['recent']);
+
+    store.markSeen(first.ranked.map((r) => r.post), now);
+    const second = await runCollector(cfg, { store, archive, env: {}, now, runCli: emptyRun, xDelayMs: () => 0, only: 'x' });
+    expect(second.ranked).toHaveLength(0);
+    archive.close();
   });
 });
 

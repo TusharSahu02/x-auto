@@ -6,5 +6,6 @@
     "apps/*/src/**/*.ts",
     "apps/*/test/**/*.ts",
     "vitest.config.ts"
-  ]
+  ],
+  "exclude": ["apps/worker/src/**/*.ts"]
 }

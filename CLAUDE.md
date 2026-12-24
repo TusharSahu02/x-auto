@@ -2,9 +2,10 @@
 
 Read this file first every session. Then read:
 1. `docs/DEVELOPMENT_MEMORY.md` — current durable decisions, handoff, guardrails, and planned work.
-2. `docs/PRD.md` and `docs/ARCHITECTURE.md` — consult critically; some sections describe the original Worker/D1 design and may be stale.
-3. `docs/TASKS.md` — current milestone checklist.
-4. Relevant setup/security docs before operational or credential changes.
+2. `docs/SERVERLESS_DEPLOYMENT.md` — current target/deployment runbook for the no-VM free architecture.
+3. `docs/PRD.md` and `docs/ARCHITECTURE.md` — consult critically; legacy local architecture sections may be stale.
+4. `docs/TASKS.md` — current milestone checklist.
+5. Relevant setup/security docs before operational or credential changes.
 
 **Source-of-truth rule:** If docs conflict, follow the latest owner-approved decision recorded in `docs/DEVELOPMENT_MEMORY.md` and current implementation. Do not blindly implement stale Worker, D1, automatic-publishing, image, or budget assumptions from older documents. If the conflict affects product behavior and is not resolved, ask the owner.
 
@@ -42,28 +43,36 @@ The goal is useful, human-controlled curation—not an unattended posting bot.
 - The owner wants **zero X API posting charges**.
 - Current intended workflow: automate discovery, drafting, ranking, and Telegram review; the owner manually copies/pastes and publishes on X (or uses X's native scheduler), then marks the item manually published.
 - Approval must **not** automatically call the X posting API in manual mode.
+- Deployed workflow is manual-only: approve in Telegram/dashboard, copy/paste to X, then mark published. Mark-published deletes the draft content from D1 immediately.
+- Reject deletes the D1 draft immediately. Pending/approved content expires after seven days; Worker cron deletes expired records and attempts to remove Telegram previews.
+- Source archive and seen-state cache are pruned to seven days on each collector run. D1 Time Travel may retain recoverable copies for its separate seven-day recovery window.
 - Do not resume the existing poster, send test posts, or enable any automatic publishing unless the owner explicitly changes this decision.
 - Do not use browser automation to bypass X API charges or platform restrictions.
 - Previous X API posting returned HTTP 402 (credits depleted); the poster was paused. Verify runtime/config state before touching publishing code.
 
 ## Current architecture and repo layout
 
-This is currently a **local-first Node.js application**, not the originally planned Cloudflare Worker/D1 deployment.
+The owner has approved a **free, no-VM serverless deployment**. Its implementation is in progress; use `docs/SERVERLESS_DEPLOYMENT.md` as the deployment source of truth.
 
 ```
-apps/collector/   Node + TypeScript: collection, filtering/ranking, rewrite,
-                  SQLite queue/archive, Telegram bot, existing X integration
-apps/dashboard/   Next.js + Tailwind local dashboard
+apps/collector/       Node + TypeScript scheduled collector and rewrite pipeline
+apps/worker/          Cloudflare Worker API, Telegram webhook, D1 queue and retention
+apps/dashboard-pages/ Static Cloudflare Pages dashboard + same-origin API proxy
+apps/dashboard/       Existing Next.js local dashboard (legacy/local development)
 packages/shared/  Shared TypeScript types, Zod schemas, config and text helpers
 docs/             Product, architecture, setup, security, tasks, handoff
 ```
 
 - Node.js 22, TypeScript strict mode, ESM, npm workspaces.
-- SQLite is used for local queue/cache/archive state. Treat all DB files as user data.
-- Dashboard binds to `127.0.0.1`; retain its authentication and Host/Origin protections.
+- Cloudflare D1 is authoritative for deployed queue and approval state. SQLite source/seen caches are temporary collector-run caches and are pruned to seven days.
+- GitHub Actions runs the collector on ephemeral Node 22 runners. Never rely on a process or local filesystem persisting between runs.
+- Cloudflare Pages serves the static dashboard; Pages Functions proxies `/api/*` to the Worker so session cookies remain same-origin.
+- Telegram uses a webhook in deployed mode. Do not start the local long-poll bot with the same token while the webhook is active.
+- The existing Next.js dashboard and SQLite bot remain for local development/legacy use until their responsibilities are fully migrated.
+- One D1 database is sufficient for structured queue/state. Do not store images or binary media in D1.
 - The dashboard edits config with validation. Do not add approval bypasses or auto-post paths.
 - Images are currently out of scope/text-only (`image.mode: none`). Do not reintroduce image downloading or uploading without an explicit product decision.
-- Worker/D1 material in older docs is a possible future design, not the current runtime.
+- Never reintroduce the legacy X poster into the deployed Worker or scheduled workflow.
 
 ## Important implementation guidance
 
@@ -130,6 +139,8 @@ nvm use 22
 Inspect root `package.json` for the actual scripts before running them. Common checks:
 ```bash
 npm run typecheck
+npm run worker:typecheck
+npm run pages:typecheck
 npm test
 npm run lint
 npm run dashboard:build

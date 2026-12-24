@@ -117,15 +117,33 @@ describe('X search mode', () => {
     expect(buildSearchQuery(['a'], new Date('2026-12-14T10:00:00Z'), false)).not.toContain('filter:links');
   });
 
-  it('chunks profiles, validates handles, passes the query as one argument', async () => {
+  it('chunks profiles (10 per query by default), validates handles, passes the query as one argument', async () => {
     const calls: string[][] = [];
     const run: RunCli = async (args) => { calls.push(args); return searchFixture; };
-    const urls = ['a', 'b', 'c', 'd', 'e', 'f'].map((h) => `https://x.com/${h}`).concat('https://x.com/bad;handle');
+    const urls = ['a', 'b', 'c', 'd', 'e', 'f', 'g', 'h', 'i', 'j', 'k', 'l'].map((h) => `https://x.com/${h}`).concat('https://x.com/bad;handle');
     const res = await fetchXSearch(urls, { run, sleep: noSleep, now: new Date('2026-12-16T10:00:00Z'), requireLinks: true });
     expect(calls).toHaveLength(2);
     expect(calls[0]?.slice(0, 2)).toEqual(['twitter', 'search']);
-    expect(calls[0]?.[2]).toContain('from:a OR from:b OR from:c OR from:d OR from:e');
+    expect(calls[0]?.[2]).toContain('from:a OR from:b OR from:c OR from:d OR from:e OR from:f OR from:g OR from:h OR from:i OR from:j');
+    expect(calls[0]?.[2]).not.toContain('from:k');
+    expect(calls[0]?.[2]).toContain('since:2026-12-15');
+    expect(calls[1]?.[2]).toContain('from:k OR from:l');
     expect(res.errors.some((e) => e.includes('not a valid X handle'))).toBe(true);
+  });
+
+  it('uses the requested lookback window (backfill 7 days vs incremental 24h)', async () => {
+    const calls: string[][] = [];
+    const run: RunCli = async (args) => { calls.push(args); return searchFixture; };
+    const now = new Date('2026-12-16T10:00:00Z');
+    await fetchXSearch(['https://x.com/a'], { run, sleep: noSleep, now, sinceHours: 7 * 24 });
+    await fetchXSearch(['https://x.com/a'], { run, sleep: noSleep, now, sinceHours: 24 });
+    expect(calls[0]?.[2]).toContain('since:2026-12-09');
+    expect(calls[1]?.[2]).toContain('since:2026-12-15');
+  });
+
+  it('uses an explicit is_reply flag when the CLI provides it', () => {
+    const out = JSON.stringify({ ok: true, items: [{ raw: { id: '8', author: 'a', text: 'self thread reply', is_reply: true, created_at: 'Tue Dec 15 13:08:26 +0000 2026', url: 'https://x.com/a/status/8' } }] });
+    expect(parseTweets(out)[0]?.isReply).toBe(true);
   });
 
   it('stops on auth failure', async () => {
@@ -141,7 +159,7 @@ describe('rate limiting', () => {
   it('search stops after the first 429 instead of hammering X', async () => {
     let calls = 0;
     const run: RunCli = async () => { calls++; return limited; };
-    const urls = ['a', 'b', 'c', 'd', 'e', 'f'].map((h) => `https://x.com/${h}`);
+    const urls = 'abcdefghijkl'.split('').map((h) => `https://x.com/${h}`); // 12 handles = 2 chunks
     const res = await fetchXSearch(urls, { run, sleep: noSleep });
     expect(res.rateLimited).toBe(true);
     expect(calls).toBe(1);

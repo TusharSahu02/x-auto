@@ -43,6 +43,7 @@ const itemSchema = z.object({
     replies: z.number().default(0),
     views: z.union([z.number(), z.string()]).optional(), // number in timelines, string in search
     is_retweet: z.boolean().default(false),
+    is_reply: z.boolean().optional(),
     created_at: z.string(),
     url: z.string().url(),
     media_urls: z.array(z.string()).default([]),
@@ -94,8 +95,8 @@ export function parseTweets(stdout: string): RawPost[] {
       metrics: { likes: r.likes, reposts: r.retweets, replies: r.replies },
       // Media URLs are kept for reference only. They are never downloaded or re-uploaded.
       media: r.media_urls.filter((u) => /^https?:\/\//.test(u)).map((url) => ({ type: 'image' as const, url })),
-      // The CLI has no reply flag; a leading @mention is the reliable signal.
-      isReply: /^\s*@\w+/.test(r.text),
+      // The CLI has no reply flag in some versions; a leading @mention is the reliable signal.
+      isReply: r.is_reply ?? /^\s*@\w+/.test(r.text),
       isRepost: r.is_retweet || /^RT @/.test(r.text),
     });
     if (parsed.success) posts.push(parsed.data);
@@ -177,7 +178,7 @@ export async function fetchXSearch(
   const sleep = opts.sleep ?? ((ms: number) => new Promise<void>((r) => setTimeout(r, ms)));
   const delay = opts.delayMs ?? defaultDelay;
   const now = opts.now ?? new Date();
-  const since = new Date(now.getTime() - ((opts.sinceHours ?? 24) + 24) * 3_600_000); // since: has day granularity
+  const since = new Date(now.getTime() - (opts.sinceHours ?? 24) * 3_600_000);
   const errors: string[] = [];
   const handles: string[] = [];
   for (const u of profileUrls) {
@@ -187,7 +188,7 @@ export async function fetchXSearch(
     } else errors.push(`${u}: not a valid X handle`);
   }
 
-  const size = opts.chunkSize ?? 5;
+  const size = opts.chunkSize ?? 10;
   const posts: RawPost[] = [];
   for (let i = 0; i < handles.length; i += size) {
     if (i > 0) await sleep(delay());

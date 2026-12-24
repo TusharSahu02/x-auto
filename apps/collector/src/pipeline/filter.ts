@@ -22,6 +22,8 @@ export interface FilterOptions {
   /** handle (lowercase) -> min likes override from per-source config */
   minLikesByHandle?: Map<string, number>;
   blocklist?: string[];
+  /** X posts can come from the archive/backfill, so they may be older than max_age_hours */
+  xMaxAgeHours?: number;
 }
 
 /** Pure filter: returns only the posts that pass every rule in config.filters. */
@@ -36,7 +38,12 @@ export function filterPosts(posts: RawPost[], cfg: Config['filters'], opts: Filt
     if (cfg.skip_reposts && p.isRepost) return false;
 
     const ageH = (opts.now.getTime() - new Date(p.createdAt).getTime()) / MS_PER_HOUR;
-    const maxAge = p.platform === 'github' ? GITHUB_MAX_AGE_HOURS : cfg.max_age_hours;
+    const maxAge =
+      p.platform === 'github'
+        ? GITHUB_MAX_AGE_HOURS
+        : p.platform === 'x' && opts.xMaxAgeHours !== undefined
+          ? opts.xMaxAgeHours
+          : cfg.max_age_hours;
     if (ageH > maxAge) return false;
 
     if (p.platform === 'x') {

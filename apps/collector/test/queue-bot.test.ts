@@ -24,6 +24,19 @@ describe('QueueStore', () => {
     expect(q.nextApproved(later)).toBeNull();
   });
 
+  it('/resume restores approved drafts blocked only by depleted X credits', async () => {
+    const { queue, tg, deps } = setup();
+    const id = queue.enqueue(draft('1'), '2026-12-17T06:00:00Z', now) as number;
+    queue.approve(id, now);
+    queue.markFailed(id, 'X API 402: credits depleted');
+    queue.setKv('paused', '1');
+    await handleUpdate(say('/resume'), deps);
+    expect(queue.get(id)?.status).toBe('approved');
+    expect(queue.get(id)?.error).toBeNull();
+    expect(queue.getKv('paused')).toBeNull();
+    expect(tg.sent.at(-1)?.text).toContain('Restored 1');
+  });
+
   it('approve works once, only from pending, and not after expiry', () => {
     const q = new QueueStore(':memory:');
     const id = q.enqueue(draft('1'), '2026-12-17T06:00:00Z', now) as number;

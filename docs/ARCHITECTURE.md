@@ -1,4 +1,14 @@
-# Architecture — x-auto
+# ⚠️ Legacy architecture reference
+
+The original Worker design below included automatic X API posting, cron-based drip posting, roundup threads and media uploads. Those are **not** the current product direction and must not be implemented or enabled.
+
+The owner-approved deployment is now GitHub Actions (scheduled collector) + Cloudflare Worker (API and Telegram webhook) + one Cloudflare D1 database (queue/approval state) + Cloudflare Pages (static dashboard) + OpenRouter free models + manual X publishing. The current, maintained architecture and deployment instructions are in [SERVERLESS_DEPLOYMENT.md](SERVERLESS_DEPLOYMENT.md). The local SQLite/Next.js app remains for development while migration continues.
+
+The deployed queue deletes drafts immediately when rejected or marked manually published. Pending/approved content is deleted within seven days. D1 Time Travel recovery has a separate seven-day window.
+
+---
+
+# Architecture — x-auto (legacy implementation notes)
 
 ## 1. Overview
 ```

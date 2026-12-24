@@ -1,22 +1,49 @@
 import 'dotenv/config';
-import { execFile } from 'node:child_process';
-import { existsSync } from 'node:fs';
+import { closeSync, existsSync, openSync, readFileSync, unlinkSync, writeFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import pino from 'pino';
 import { loadConfig, type Config } from '@x-auto/shared';
-import { llmFromEnv } from './llm/client.js';
-import { defaultResolver } from './pipeline/links.js';
-import { fetchTweetByUrl } from './sources/tweetByUrl.js';
-import { createUi, listenUi } from './ui/server.js';
 import { handleUpdate } from './bot/handler.js';
 import { resendUnsent } from './bot/notify.js';
 import { dripOnce } from './poster.js';
 import { QueueStore } from './queue/store.js';
-import { HttpTelegramApi } from './telegram/api.js';
+import { HttpTelegramApi, TelegramPollingConflictError } from './telegram/api.js';
 import { HttpXClient } from './x/client.js';
 import { FileTokenStore } from './x/tokens.js';
 
 const sleep = (ms: number) => new Promise<void>((r) => setTimeout(r, ms));
+
+/** Prevent two local bot processes from polling Telegram with the same token. */
+function acquireBotLock(path: string): () => void {
+  const create = () => {
+    const fd = openSync(path, 'wx', 0o600);
+    writeFileSync(fd, `${process.pid}\n${Date.now()}\n`);
+    return () => {
+      try { closeSync(fd); } catch { /* already closed */ }
+      try { unlinkSync(path); } catch { /* already removed */ }
+    };
+  };
+
+  try {
+    return create();
+  } catch (err) {
+    if ((err as NodeJS.ErrnoException).code !== 'EEXIST') throw err;
+  }
+
+  const pid = Number(readFileSync(path, 'utf8').split(/\s+/)[0]);
+  if (Number.isInteger(pid) && pid > 0) {
+    try {
+      process.kill(pid, 0);
+      throw new Error(`Another x-auto bot is already running (PID ${pid}). Stop it before starting another.`);
+    } catch (err) {
+      if ((err as NodeJS.ErrnoException).code !== 'ESRCH') throw err;
+    }
+  }
+
+  // The previous process died without cleaning up its lock.
+  unlinkSync(path);
+  return create();
+}
 
 async function main() {
   const log = pino({ level: process.env.LOG_LEVEL ?? 'info' }, pino.destination(2));
@@ -28,6 +55,8 @@ async function main() {
   }
 
   const root = process.cwd();
+  const releaseLock = acquireBotLock(resolve(root, '.bot.lock'));
+  process.once('exit', releaseLock);
   const configPath = resolve(root, existsSync(resolve(root, 'config.yaml')) ? 'config.yaml' : 'config.example.yaml');
   let cfg: Config = loadConfig(configPath);
   /** Re-read each tick so Settings changes in the dashboard apply without a restart. A bad edit keeps the last good config. */
@@ -64,36 +93,6 @@ async function main() {
   });
   log.info({ resent, posting: x ? 'enabled' : 'disabled' }, 'bot started');
 
-  let ui: ReturnType<typeof listenUi> | null = null;
-  if (process.env.UI_TOKEN && process.env.UI_TOKEN.length >= 8) {
-    const port = Number(process.env.UI_PORT ?? 3000);
-    ui = listenUi(
-      createUi({
-        queue,
-        configPath,
-        stylePath: resolve(root, cfg.rewrite.style_file),
-        token: process.env.UI_TOKEN,
-        now: () => new Date(),
-        llm: llmFromEnv(process.env),
-        fetchTweet: (u) => fetchTweetByUrl(u),
-        resolver: defaultResolver,
-        api,
-        ownerId,
-        runCollect: () =>
-          new Promise((res) => {
-            execFile('npm', ['run', '-s', 'collect', '--', '--live'], { cwd: root, timeout: 600_000, maxBuffer: 5_000_000 }, (err, stdout, stderr) => {
-              // eslint-disable-next-line no-control-regex
-              res({ ok: !err, output: `${stdout}\n${stderr}`.replace(/\x1b\[[0-9;]*m/g, '').trim() });
-            });
-          }),
-      }),
-      port,
-    );
-    log.info({ url: `http://localhost:${port}` }, 'dashboard started');
-  } else {
-    log.warn('Dashboard is off: set UI_TOKEN (8+ characters) in .env to enable it at http://localhost:3000');
-  }
-
   let stop = false;
   process.on('SIGINT', () => (stop = true));
   process.on('SIGTERM', () => (stop = true));
@@ -114,10 +113,18 @@ async function main() {
       }
       failures = 0;
     } catch (err) {
-      failures++;
-      log.warn({ err: (err as Error).message }, 'telegram poll failed');
-      await sleep(Math.min(60_000, 2000 * failures));
+      if (err instanceof TelegramPollingConflictError) {
+        log.error({ err: err.message }, 'bot stopped to avoid competing Telegram pollers');
+        process.exitCode = 1;
+        stop = true;
+      } else {
+        failures++;
+        log.warn({ err: (err as Error).message }, 'telegram poll failed');
+        await sleep(Math.min(60_000, 2000 * failures));
+      }
     }
+
+    if (stop) break;
 
     try {
       const now = new Date();
@@ -131,7 +138,6 @@ async function main() {
       log.error({ err: (err as Error).message }, 'tick failed');
     }
   }
-  ui?.close();
   queue.close();
 }
 

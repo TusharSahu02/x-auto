@@ -1,5 +1,28 @@
 # TASKS — build order for Claude Code
 
+## M9 — Free serverless deployment (current owner-approved direction)
+- [x] Add Cloudflare Worker API and D1 initial schema.
+- [x] Add Telegram webhook with owner-only approve/reject/edit/manual-published actions.
+- [x] Add immediate deletion for rejected/published drafts and hourly seven-day expiry cleanup.
+- [x] Add collector-to-Worker authenticated draft ingestion path.
+- [x] Add scheduled GitHub Actions collector workflow (Agent Reach X source disabled on ephemeral runners).
+- [x] Add static Cloudflare Pages dashboard and same-origin API proxy.
+- [x] Add Worker/Pages deployment workflow and Telegram webhook setup script.
+- [x] Add seven-day pruning for collector archive/seen SQLite caches.
+- [x] Add serverless deployment runbook and update development memory.
+- [x] Install/update workspace lockfile for Wrangler; root/Worker/Pages typechecks, lint and tests pass.
+- [x] Local D1 migration and Worker API smoke test (push draft → login → state → reject/delete).
+- [ ] Add Worker webhook/retention tests and verify static Pages output.
+- [ ] Create D1 database, replace placeholder database ID, configure GitHub secrets/variables.
+- [ ] Deploy Worker + Pages, configure Telegram webhook, and test approval flow with owner.
+- [ ] Confirm free OpenRouter model availability and run a complete scheduled collector test.
+
+**Retention:** rejected and manually published drafts are deleted immediately; pending/approved/failed content is removed within seven days. D1 Time Travel recovery has a separate seven-day window.
+
+**Publishing:** no automatic X publishing. Owner manually posts and marks published.
+
+---
+
 Tick boxes as you go. One milestone at a time. After each milestone: `npm run typecheck && npm run test`, then summarize.
 
 **Persistent handoff:** Read [DEVELOPMENT_MEMORY.md](DEVELOPMENT_MEMORY.md) before starting work. Keep it updated when product decisions, implementation status, constraints, or next steps change.
@@ -59,7 +82,10 @@ Tick boxes as you go. One milestone at a time. After each milestone: `npm run ty
 - [x] Login token, 127.0.0.1 only, Host/Origin checks, escaped output
 - [x] config.yaml editing that keeps comments and validates before writing; per-source `enabled` flag
 - [x] Tweet reader via `agent-reach read` (not the X search API); style examples from tweet links
-- [x] Bot re-reads config each tick; 138 tests; HTTP smoke test of all pages
+- [x] Bot re-reads config each tick; 147 tests; HTTP smoke test of all pages
+- [x] Next.js 16 + Tailwind 4 dashboard (`apps/dashboard`) replacing the legacy UI at 127.0.0.1:3000: Queue, Add a tweet, Sources, Settings, Style, Controls; same auth/config editor
+- [x] Text-only scope: images off, originals only (replies/reposts skipped in query and filter), niche rubric for new AI/free tools/web games/GitHub repos
+- [x] X backfill once (7 days) into `archive.db`, then 1-day incremental fetch; unseen archive posts feed drafts one run at a time; combined search 10 handles/query
 - [ ] Live check in a browser by the owner; "Add a tweet" with a real LLM key
 - [ ] Not built: roundup thread, image cards, per-source stats/history
 

@@ -81,8 +81,9 @@ async function handleMessage(msg: NonNullable<Update['message']>, d: BotDeps): P
       d.queue.setKv('paused', '1');
       await d.api.sendMessage(chatId, '⏸ Posting paused. Nothing will be posted until /resume.');
     } else if (cmd === '/resume') {
+      const restored = d.queue.restoreBillingFailures();
       d.queue.deleteKv('paused');
-      await d.api.sendMessage(chatId, '▶️ Posting resumed.');
+      await d.api.sendMessage(chatId, `▶️ Posting resumed.${restored ? ` Restored ${restored} previously approved draft(s) blocked by depleted X credits.` : ''}`);
     } else await d.api.sendMessage(chatId, 'Unknown command. /help');
     return;
   }

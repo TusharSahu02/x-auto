@@ -68,4 +68,10 @@ describe('filterPosts', () => {
     });
     expect(filterPosts([repo], cfg, { now })).toHaveLength(1);
   });
+
+  it('allows older X posts only when xMaxAgeHours is set (archive backfill)', () => {
+    const old = post({ sourceId: 'old-x', createdAt: '2026-12-13T12:00:00Z' });
+    expect(filterPosts([old], cfg, { now })).toHaveLength(0);
+    expect(filterPosts([old], cfg, { now, xMaxAgeHours: 7 * 24 })).toHaveLength(1);
+  });
 });

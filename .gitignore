@@ -17,3 +17,6 @@ sessions/
 
 tmp/
 .x-tokens.json
+.bot.lock
+apps/dashboard/.next/
+*.tsbuildinfo

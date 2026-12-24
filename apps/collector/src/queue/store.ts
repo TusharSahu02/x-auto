@@ -197,6 +197,11 @@ export class QueueStore {
     this.db.prepare(`UPDATE queue SET status = 'failed', error = ? WHERE id = ?`).run(error, id);
   }
 
+  /** Restore drafts failed only because X had no API credits; they remain owner-approved. */
+  restoreBillingFailures(): number {
+    return this.db.prepare(`UPDATE queue SET status = 'approved', error = NULL, attempts = 0 WHERE status = 'failed' AND error LIKE '%credits depleted%'`).run().changes;
+  }
+
   postedTimesSince(iso: string): string[] {
     const rows = this.db.prepare(`SELECT posted_at FROM queue WHERE status = 'posted' AND posted_at >= ?`).all(iso) as { posted_at: string }[];
     return rows.map((r) => r.posted_at);

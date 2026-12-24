@@ -7,6 +7,10 @@ audience: "developers, designers and vibe coders who bookmark free tools, repos 
 
 sources:
   x_mode: search                  # search = one query for all profiles (fewer requests) | timeline = per profile
+  x_backfill_days: 7              # first successful X search fetches this many days once into archive.db
+  x_incremental_hours: 24         # after backfill, X search only fetches the last N hours
+  x_search_chunk_size: 10         # profiles per combined search query (20 profiles = 2 queries)
+  x_search_limit: 80              # max items per search query
   x_profiles:                     # read via agent-reach (throwaway account, best-effort)
     - url: https://x.com/someaccount
       instructions: "short punchy take"
@@ -45,7 +49,7 @@ rewrite:
     temperature: 0.7
 
 image:
-  mode: ask                       # auto | none | ask
+  mode: none                      # text-only: images are disabled
   type: template_card             # template_card | ai_illustration
   template: default
   brand:
@@ -70,4 +74,4 @@ posting:
   enabled: true
   require_approval: true          # always true: nothing is posted without your Telegram approval (false is rejected)
   max_per_day: 14
-  max_per_month: 450              # stay under X free-tier limit; verify current limit
+  max_per_month: 450              # local safety cap; X API writes are pay-per-use, not a free monthly allowance

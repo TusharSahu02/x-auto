@@ -79,6 +79,14 @@ const sourcesSchema = z.object({
   blocklist: z.array(z.string()).default([]),
   /** search = one X search query for all profiles (fewer requests, can pre-filter link tweets); timeline = per-profile */
   x_mode: z.enum(['search', 'timeline']).default('search'),
+  /** First successful X search looks back this many days once (stored in the archive) */
+  x_backfill_days: z.number().int().min(1).max(30).default(7),
+  /** After backfill, X search only looks back this many hours (new posts) */
+  x_incremental_hours: z.number().positive().max(24).default(24),
+  /** Profiles per combined X search query (fewer queries, less rate-limit risk) */
+  x_search_chunk_size: z.number().int().min(1).max(20).default(10),
+  /** Max items returned per X search query */
+  x_search_limit: z.number().int().min(10).max(200).default(80),
 });
 
 const filtersSchema = z.object({

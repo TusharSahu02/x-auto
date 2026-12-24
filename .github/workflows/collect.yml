@@ -1,0 +1,51 @@
+name: Collect and draft
+
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: '30 2,7,11,15 * * *' # 08:00, 13:00, 17:00, 21:00 IST
+
+concurrency:
+  group: x-auto-collector
+  cancel-in-progress: false
+
+jobs:
+  collect:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - name: Restore short-lived source cache
+        uses: actions/cache@v4
+        with:
+          path: |
+            collector-cache.db
+            archive.db
+          key: collector-state-${{ github.run_id }}
+          restore-keys: collector-state-
+      - name: Collect, rank, rewrite and send to Telegram approval queue
+        env:
+          DRY_RUN: 'false'
+          SERVERLESS_API_URL: ${{ secrets.SERVERLESS_API_URL }}
+          SERVERLESS_API_TOKEN: ${{ secrets.SERVERLESS_API_TOKEN }}
+          LLM_API_KEY: ${{ secrets.LLM_API_KEY }}
+          LLM_BASE_URL: ${{ vars.LLM_BASE_URL || 'https://openrouter.ai/api/v1' }}
+          LLM_MODEL: ${{ vars.LLM_MODEL }}
+          REDDIT_CLIENT_ID: ${{ secrets.REDDIT_CLIENT_ID }}
+          REDDIT_CLIENT_SECRET: ${{ secrets.REDDIT_CLIENT_SECRET }}
+          REDDIT_USER_AGENT: x-auto/0.1
+          GITHUB_TOKEN: ${{ github.token }}
+          DISABLE_AGENT_REACH: 'true'
+        run: |
+          if [[ "$LLM_MODEL" != *:free ]]; then
+            echo "LLM_MODEL must be an OpenRouter model ID ending in :free; paid models are blocked in this workflow."
+            exit 1
+          fi
+          npm run collect -- --live

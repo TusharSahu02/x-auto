@@ -1,0 +1,70 @@
+name: Deploy serverless application
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'apps/worker/**'
+      - 'apps/dashboard-pages/**'
+      - 'packages/shared/**'
+      - 'package.json'
+      - 'package-lock.json'
+      - '.github/workflows/deploy.yml'
+  workflow_dispatch:
+
+concurrency:
+  group: x-auto-deploy
+  cancel-in-progress: true
+
+jobs:
+  deploy-worker:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - name: Deploy Cloudflare Worker
+        env:
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+        run: |
+          npx wrangler d1 migrations apply x-auto --remote --config apps/worker/wrangler.toml
+          npx wrangler deploy --config apps/worker/wrangler.toml
+      - name: Configure Worker secrets
+        env:
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          PUSH_TOKEN: ${{ secrets.SERVERLESS_API_TOKEN }}
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          TELEGRAM_OWNER_ID: ${{ secrets.TELEGRAM_OWNER_ID }}
+          TELEGRAM_WEBHOOK_SECRET: ${{ secrets.TELEGRAM_WEBHOOK_SECRET }}
+          DASHBOARD_SECRET: ${{ secrets.DASHBOARD_SECRET }}
+          SESSION_SECRET: ${{ secrets.SESSION_SECRET }}
+        run: |
+          for name in PUSH_TOKEN TELEGRAM_BOT_TOKEN TELEGRAM_OWNER_ID TELEGRAM_WEBHOOK_SECRET DASHBOARD_SECRET SESSION_SECRET; do
+            value="${!name}"
+            if [ -z "$value" ]; then echo "Missing GitHub secret: $name"; exit 1; fi
+            printf '%s' "$value" | npx wrangler secret put "$name" --config apps/worker/wrangler.toml
+          done
+  deploy-pages:
+    runs-on: ubuntu-latest
+    needs: deploy-worker
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - name: Deploy Cloudflare Pages dashboard
+        env:
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          SERVERLESS_API_URL: ${{ secrets.SERVERLESS_API_URL }}
+        run: |
+          npx wrangler pages project create x-auto-dashboard --production-branch main || true
+          npx wrangler pages deploy apps/dashboard-pages --project-name x-auto-dashboard --branch main
+          printf '%s' "$SERVERLESS_API_URL" | npx wrangler pages secret put API_ORIGIN --project-name x-auto-dashboard

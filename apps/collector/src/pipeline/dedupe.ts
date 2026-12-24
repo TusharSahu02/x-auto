@@ -16,7 +16,26 @@ export class SeenStore {
         PRIMARY KEY (platform, source_id)
       );
       CREATE INDEX IF NOT EXISTS idx_seen_url ON seen (url_norm);
+      CREATE TABLE IF NOT EXISTS meta (
+        key TEXT PRIMARY KEY,
+        value TEXT NOT NULL
+      );
     `);
+  }
+
+  /** Seen source identifiers and URLs are temporary dedupe state, not a permanent archive. */
+  pruneBefore(cutoffIso: string): number {
+    return this.db.prepare('DELETE FROM seen WHERE first_seen < ?').run(cutoffIso).changes;
+  }
+
+  /** Small key/value state shared by collector runs (e.g. x_backfill_done). */
+  getMeta(key: string): string | null {
+    const r = this.db.prepare('SELECT value FROM meta WHERE key = ?').get(key) as { value: string } | undefined;
+    return r?.value ?? null;
+  }
+
+  setMeta(key: string, value: string): void {
+    this.db.prepare('INSERT INTO meta (key, value) VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value').run(key, value);
   }
 
   hasId(platform: string, sourceId: string): boolean {

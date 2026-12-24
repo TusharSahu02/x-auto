@@ -25,7 +25,7 @@ const toMinutes = (hhmm: string): number => {
 export type DripResult =
   | { action: 'posted'; id: number; tweetId: string }
   | { action: 'failed'; id: number; reason: string }
-  | { action: 'skipped'; reason: 'paused' | 'backoff' | 'outside_window' | 'interval' | 'daily_cap' | 'monthly_cap' | 'nothing_approved' | 'retry_later' };
+  | { action: 'skipped'; reason: 'paused' | 'backoff' | 'outside_window' | 'interval' | 'daily_cap' | 'monthly_cap' | 'nothing_approved' | 'retry_later' | 'credits_depleted' };
 
 export interface DripDeps {
   queue: QueueStore;
@@ -81,6 +81,13 @@ export async function dripOnce(d: DripDeps): Promise<DripResult> {
     if (e.status === 429) {
       queue.setKv('x_backoff_until', new Date(now.getTime() + RATE_LIMIT_BACKOFF_MS).toISOString());
       return { action: 'skipped', reason: 'backoff' };
+    }
+    // Billing failures are not content failures. Keep the owner's approved draft intact and
+    // pause publishing so the bot does not repeatedly hit a depleted X API balance.
+    if (e.status === 402 && /credits depleted|payment required/i.test(e.message)) {
+      queue.setKv('paused', '1');
+      await notify(`⏸ X API credits are depleted. #${item.id} is still approved and has NOT been posted. Add credits in the X Developer Console, then send /resume in Telegram.`);
+      return { action: 'skipped', reason: 'credits_depleted' };
     }
     if (e.retryable) {
       const attempts = queue.recordAttempt(item.id, e.message);

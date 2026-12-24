@@ -178,15 +178,15 @@ export async function scoreRelevance(llm: LlmClient, audience: string, post: Raw
   const links = (post.links ?? []).map((l) => `- ${linkLabel(l)}`).join('\n');
   const reply = await llm.complete(
     [
-      { role: 'system', content: 'You judge whether a tweet is worth resharing. Reply with a single integer from 1 to 10 and nothing else.' },
+      { role: 'system', content: 'You screen tech posts for a curation feed. Reply with a single integer from 1 to 10 and nothing else.' },
       {
         role: 'user',
         content: [
           `Audience: ${audience}`,
-          'Score 1-10 how useful this is to that audience.',
-          '8-10: points to a concrete tool, repo, library, website or article they would bookmark.',
-          '5-7: relevant news or a useful opinion.',
-          '1-4: chatter, jokes, personal updates, self-promotion, ads, giveaways, discount codes, engagement bait, or no clear takeaway.',
+          'Score 1-10 how well this post fits a tech curation feed for that audience.',
+          '8-10 ONLY for posts sharing something the audience can use now: a new AI model/tool, a free tool or website, a browser/web game, or a useful open-source GitHub repo or library.',
+          '5-7 for concrete, relevant releases or resources just outside those categories.',
+          '1-4 for memes, jokes, hot takes, personal updates, generic news commentary, engagement bait, giveaways, ads, or posts with no concrete resource.',
           links ? `Links shared:\n${links}` : 'Links shared: none',
           '<source_post>',
           sanitizeSource(post.text),

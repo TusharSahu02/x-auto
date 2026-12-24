@@ -24,15 +24,25 @@ npm run collect -- --live       # rewrites, queues, sends drafts to Telegram. Po
 npm run bot                     # keep running: handles your taps, posts approved items on schedule
 ```
 
-## 4b. Dashboard (optional, recommended)
-Add a long random `UI_TOKEN` (8+ characters) to `.env`, restart `npm run bot`, open **http://localhost:3000** and sign in with that token.
+## 4b. Dashboard (Next.js + Tailwind, recommended)
+Add a long random `UI_TOKEN` (8+ characters) to `.env`. The dashboard is a separate Next.js app (keep `npm run bot` running too):
+```bash
+npm run dashboard:build         # once (or after UI code changes)
+npm run dashboard               # serves http://127.0.0.1:3000
+```
+Sign in with `UI_TOKEN`.
 - **Queue**: approve, reject or edit drafts (same rules as Telegram; approving here also updates the Telegram message).
 - **Add a tweet**: paste a link to a tweet you like. It is read, rewritten with the usual checks, and queued for approval. Tick "watch this account" to add its author to Sources.
 - **Sources**: add, remove, enable or disable X profiles, Reddit users, subreddits, Hacker News and GitHub; per-source instructions, weight, min likes.
-- **Settings**: audience, filters, posting window, hours between posts, daily cap. Owner approval can never be switched off.
+- **Settings**: niche, audience, filters, skip replies/reposts, posting window, hours between posts, daily cap. Owner approval can never be switched off.
 - **Style**: edit `style.md`; one click replaces link-only examples with the tweets' text.
 - **Controls**: pause or resume posting, run the scraper now (once per 15 minutes), see the last result.
-It listens on 127.0.0.1 only and checks the Host and Origin headers. Changes to Sources apply from the next scraper run; posting settings are re-read by the bot every few seconds.
+It listens on 127.0.0.1 only and checks the Host and Origin headers. Changes to Sources apply from the next scraper run; posting settings are re-read by the bot each tick. For dev use `npm run dashboard:dev`.
+
+## 4c. X backfill and archive
+- The first successful live X search looks back `sources.x_backfill_days` (default 7) and stores every fetched post in `archive.db`.
+- Later X runs only search `sources.x_incremental_hours` (default 24). Unseen recent archive posts still feed drafting, so the 7-day backfill is consumed over subsequent runs.
+- Drafts share the usual queue: nothing posts without your approval, and approved items drip out one at a time.
 
 ## 5. Schedule the scraper (3x/day IST)
 `crontab -e`:

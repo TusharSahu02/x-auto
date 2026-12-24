@@ -2,6 +2,13 @@ export interface Button {
   text: string;
   callback_data: string;
 }
+
+export class TelegramPollingConflictError extends Error {
+  constructor(message: string) {
+    super(message);
+    this.name = 'TelegramPollingConflictError';
+  }
+}
 export interface TgMessage {
   message_id: number;
   from?: { id: number };
@@ -48,7 +55,13 @@ export class HttpTelegramApi implements TelegramApi {
       throw new Error(`Telegram ${method} request failed (network)`);
     }
     const json = (await res.json().catch(() => ({}))) as { ok?: boolean; result?: T; description?: string };
-    if (!json.ok) throw new Error(`Telegram ${method} failed: ${json.description ?? res.status}`);
+    if (!json.ok) {
+      const description = json.description ?? String(res.status);
+      if (method === 'getUpdates' && (res.status === 409 || /terminated by other getUpdates request/i.test(description))) {
+        throw new TelegramPollingConflictError(`Telegram polling conflict: ${description}. Stop the other bot instance; only one process may call getUpdates for this bot token.`);
+      }
+      throw new Error(`Telegram ${method} failed: ${description}`);
+    }
     return json.result as T;
   }
 

@@ -8,6 +8,7 @@ import {
 } from '@x-auto/shared';
 import { dedupePosts, type SeenStore } from './pipeline/dedupe.js';
 import { filterPosts } from './pipeline/filter.js';
+import type { ArchiveStore } from './archive/store.js';
 import { fetchGithubTrending } from './sources/github.js';
 import { fetchHackerNews, type Fetcher } from './sources/hackernews.js';
 import { fetchReddit } from './sources/reddit.js';
@@ -31,6 +32,8 @@ export interface RunSummary {
   /** X posts dropped because they had no external link, or nothing new to share */
   linkGateDropped: number;
   kept: number;
+  /** First X search ran the one-time multi-day backfill */
+  xBackfill: boolean;
 }
 
 export interface RunDeps {
@@ -44,6 +47,10 @@ export interface RunDeps {
   /** override the t.co resolver (tests) */
   resolver?: Resolver;
   xDelayMs?: () => number;
+  /** stores every fetched post; unseen recent X archive posts also join the candidate pool */
+  archive?: ArchiveStore | undefined;
+  /** false for dry-run: do not mark the one-time X backfill as done */
+  persistState?: boolean | undefined;
   log?: { info: (o: object, m?: string) => void; warn: (o: object, m?: string) => void };
 }
 
@@ -59,6 +66,7 @@ export async function runCollector(cfg: Config, deps: RunDeps): Promise<RunResul
   const want = (s: SourceName) => !deps.only || deps.only === s;
   const all: RawPost[] = [];
   const sources: SourceSummary[] = [];
+  let xBackfill = false;
 
   const track = async (source: SourceName, fn: () => Promise<{ posts: RawPost[]; note?: string }>) => {
     try {
@@ -122,7 +130,9 @@ export async function runCollector(cfg: Config, deps: RunDeps): Promise<RunResul
   }
 
   // X via Agent Reach (throwaway account, best-effort: failures never abort the run)
-  if (want('x')) {
+  if (want('x') && deps.env.DISABLE_AGENT_REACH === 'true') {
+    skip('x', 'disabled in serverless runner: Agent Reach requires a separately provisioned authenticated session');
+  } else if (want('x')) {
     const profiles = cfg.sources.x_profiles.filter((e) => e.enabled).map((e) => e.url);
     if (profiles.length === 0) skip('x', 'no x_profiles configured');
     else {
@@ -134,7 +144,16 @@ export async function runCollector(cfg: Config, deps: RunDeps): Promise<RunResul
         const errors: string[] = [];
         let posts: RawPost[] = [];
         if (cfg.sources.x_mode === 'search') {
-          const r = await fetchXSearch(profiles, { ...common, now, sinceHours: cfg.filters.max_age_hours, requireLinks: cfg.filters.require_link });
+          xBackfill = deps.store.getMeta('x_backfill_done') === null;
+          const sinceHours = xBackfill ? cfg.sources.x_backfill_days * 24 : cfg.sources.x_incremental_hours;
+          const r = await fetchXSearch(profiles, {
+            ...common,
+            now,
+            sinceHours,
+            requireLinks: cfg.filters.require_link,
+            chunkSize: cfg.sources.x_search_chunk_size,
+            limit: cfg.sources.x_search_limit,
+          });
           if (r.authFailed) throw new Error(`X login required, run: agent-reach login twitter (${r.errors.join('; ')})`);
           if (r.rateLimited) throw new Error(`X rate-limited, not retrying; try again in 15-30 min (${r.errors.join('; ')})`);
           posts = r.posts;
@@ -150,6 +169,8 @@ export async function runCollector(cfg: Config, deps: RunDeps): Promise<RunResul
         }
         // every attempt failed -> report the source as failed, not "ok with 0 posts"
         if (posts.length === 0 && errors.length > 0) throw new Error(errors.join('; '));
+        // Only a completed, error-free search consumes the one-time backfill.
+        if (xBackfill && errors.length === 0 && deps.persistState !== false) deps.store.setMeta('x_backfill_done', now.toISOString());
         return { posts, ...(errors.length ? { note: errors.join('; ') } : {}) };
       });
     }
@@ -164,10 +185,27 @@ export async function runCollector(cfg: Config, deps: RunDeps): Promise<RunResul
     if (e.min_likes !== undefined) minLikesByHandle.set(h, e.min_likes);
   }
 
+  // Archive every fetched post (including replies/reposts/media for reference), then let unseen recent X
+  // archive posts join this run's candidates so a one-time backfill stays usable over incremental runs.
+  const fetchedCount = all.length;
+  if (deps.archive) {
+    deps.archive.upsert(all, now);
+    const keys = new Set(all.map((p) => `${p.platform}:${p.sourceId}`));
+    const sinceIso = new Date(now.getTime() - cfg.sources.x_backfill_days * 86_400_000).toISOString();
+    for (const p of deps.archive.recentSince('x', sinceIso)) {
+      const key = `${p.platform}:${p.sourceId}`;
+      if (!keys.has(key)) {
+        keys.add(key);
+        all.push(p);
+      }
+    }
+  }
+
   const filtered = filterPosts(all, cfg.filters, {
     now,
     minLikesByHandle,
     blocklist: cfg.sources.blocklist,
+    ...(cfg.sources.x_mode === 'search' ? { xMaxAgeHours: cfg.sources.x_backfill_days * 24 } : {}),
   });
   // Rank first so that, among near-duplicates, the best-scoring copy survives dedupe.
   const preRanked = rankPosts(filtered, now, (p) => weights.get(p.authorHandle.toLowerCase()) ?? 1);
@@ -206,11 +244,12 @@ export async function runCollector(cfg: Config, deps: RunDeps): Promise<RunResul
     ranked,
     summary: {
       sources,
-      fetched: all.length,
+      fetched: fetchedCount,
       afterFilter: filtered.length,
       afterDedupe: deduped.length,
       linkGateDropped,
       kept: ranked.length,
+      xBackfill,
     },
   };
 }

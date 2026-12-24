@@ -18,7 +18,16 @@
     "lint": "eslint .",
     "format": "prettier --write .",
     "bot": "tsx apps/collector/src/bot.ts",
-    "x-auth": "tsx apps/collector/src/x-auth.ts"
+    "x-auth": "tsx apps/collector/src/x-auth.ts",
+    "dashboard:dev": "npm run dev --workspace @x-auto/dashboard",
+    "dashboard:build": "npm run build --workspace @x-auto/dashboard",
+    "dashboard": "npm run start --workspace @x-auto/dashboard",
+    "worker:dev": "npm run dev --workspace @x-auto/worker",
+    "worker:deploy": "npm run deploy --workspace @x-auto/worker",
+    "worker:typecheck": "npm run typecheck --workspace @x-auto/worker",
+    "pages:typecheck": "tsc --noEmit -p apps/dashboard-pages/tsconfig.json",
+    "worker:db:local": "npm run db:local --workspace @x-auto/worker",
+    "worker:db:remote": "npm run db:remote --workspace @x-auto/worker"
   },
   "devDependencies": {
     "@eslint/js": "^9.12.0",

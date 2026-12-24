@@ -1,0 +1,6 @@
+PUSH_TOKEN=replace-with-long-random-token
+TELEGRAM_BOT_TOKEN=replace-with-bot-token
+TELEGRAM_OWNER_ID=replace-with-numeric-user-id
+TELEGRAM_WEBHOOK_SECRET=replace-with-random-telegram-webhook-secret
+DASHBOARD_SECRET=replace-with-long-dashboard-password
+SESSION_SECRET=replace-with-a-different-long-random-secret
