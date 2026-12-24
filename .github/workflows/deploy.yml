@@ -66,5 +66,8 @@ jobs:
           SERVERLESS_API_URL: ${{ secrets.SERVERLESS_API_URL }}
         run: |
           npx wrangler pages project create x-auto-dashboard --production-branch main || true
-          npx wrangler pages deploy apps/dashboard-pages --project-name x-auto-dashboard --branch main
+          (
+            cd apps/dashboard-pages
+            npx wrangler pages deploy . --project-name x-auto-dashboard --branch main
+          )
           printf '%s' "$SERVERLESS_API_URL" | npx wrangler pages secret put API_ORIGIN --project-name x-auto-dashboard
