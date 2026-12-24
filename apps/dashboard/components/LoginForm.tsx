@@ -1,7 +1,6 @@
 'use client';
 
 import { useState } from 'react';
-import { Icon } from './Icons';
 
 export default function LoginForm() {
   const [token, setToken] = useState('');
@@ -32,45 +31,52 @@ export default function LoginForm() {
   }
 
   return (
-    <main className="flex min-h-screen items-center justify-center px-4">
+    <main className="flex min-h-screen items-center justify-center bg-stone-50 px-4 text-zinc-950">
       <div className="w-full max-w-sm">
-        <div className="mb-8 flex items-center gap-3">
-          <div className="flex h-11 w-11 items-center justify-center rounded-2xl bg-gradient-to-br from-sky-400 to-indigo-500 text-slate-950 shadow-lg shadow-sky-500/20">
-            <Icon name="spark" className="h-6 w-6" />
-          </div>
-          <div>
-            <h1 className="text-xl font-semibold tracking-tight text-white">x-auto</h1>
-            <p className="text-sm text-slate-400">Tech curation control panel</p>
-          </div>
-        </div>
+        <header className="mb-8">
+          <h1 className="text-lg font-semibold tracking-tight text-zinc-950">x-auto</h1>
+        </header>
 
-        <form onSubmit={submit} className="rounded-2xl border border-white/10 bg-slate-900/70 p-6 shadow-2xl shadow-black/30 backdrop-blur">
-          <label htmlFor="token" className="mb-2 block text-sm font-medium text-slate-300">
-            Access token
+        <form
+          onSubmit={submit}
+          className="rounded-xl border border-zinc-200 bg-white p-6 shadow-sm sm:p-8"
+        >
+          <div className="mb-7">
+            <p className="text-xs font-medium uppercase tracking-wider text-zinc-500">
+              Private dashboard
+            </p>
+            <h2 className="mt-3 text-2xl font-semibold tracking-tight text-zinc-950">Sign in</h2>
+            <p className="mt-2 text-sm leading-6 text-zinc-600">
+              Access your content approval queue.
+            </p>
+          </div>
+
+          <label htmlFor="token" className="mb-2 block text-sm font-medium text-zinc-800">
+            Dashboard access token
           </label>
           <input
             id="token"
             type="password"
             value={token}
             onChange={(e) => setToken(e.target.value)}
-            placeholder="UI_TOKEN from .env"
+            placeholder="Enter your access token"
+            autoComplete="current-password"
             autoFocus
             required
-            className="w-full rounded-xl border border-white/10 bg-slate-950/70 px-3.5 py-2.5 text-sm text-slate-100 outline-none transition placeholder:text-slate-600 focus:border-sky-400/60 focus:ring-2 focus:ring-sky-400/20"
+            className="h-11 w-full rounded-lg border border-zinc-300 bg-white px-3 text-sm text-zinc-950 outline-none placeholder:text-zinc-400 transition focus:border-zinc-500 focus:ring-2 focus:ring-zinc-200"
           />
           {error ? (
-            <p className="mt-3 rounded-lg border border-rose-500/30 bg-rose-500/10 px-3 py-2 text-sm text-rose-300">{error}</p>
+            <p className="mt-3 rounded-lg border border-rose-200 bg-rose-50 px-3 py-2 text-sm text-rose-700">
+              {error}
+            </p>
           ) : null}
           <button
             type="submit"
             disabled={busy}
-            className="mt-5 w-full rounded-xl bg-gradient-to-r from-sky-500 to-indigo-500 px-4 py-2.5 text-sm font-semibold text-white shadow-lg shadow-sky-500/20 transition hover:brightness-110 disabled:opacity-60"
+            className="mt-5 inline-flex h-11 w-full items-center justify-center rounded-lg bg-zinc-950 px-4 text-sm font-medium text-white transition-colors hover:bg-zinc-800 disabled:opacity-60"
           >
-            {busy ? 'Signing in…' : 'Sign in'}
+            {busy ? 'Signing in…' : 'Continue'}
           </button>
-          <p className="mt-4 text-xs leading-relaxed text-slate-500">
-            Listens on 127.0.0.1 only. Nothing posts to X without your Telegram approval.
-          </p>
         </form>
       </div>
     </main>

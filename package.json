@@ -25,6 +25,8 @@
     "worker:dev": "npm run dev --workspace @x-auto/worker",
     "worker:deploy": "npm run deploy --workspace @x-auto/worker",
     "worker:typecheck": "npm run typecheck --workspace @x-auto/worker",
+    "pages:build": "node scripts/build-pages-css.mjs",
+    "pages:dev": "npm run pages:build && npx wrangler pages dev apps/dashboard-pages --binding API_ORIGIN=${SERVERLESS_API_URL} --ip 127.0.0.1 --port 8788",
     "pages:typecheck": "tsc --noEmit -p apps/dashboard-pages/tsconfig.json",
     "worker:db:local": "npm run db:local --workspace @x-auto/worker",
     "worker:db:remote": "npm run db:remote --workspace @x-auto/worker"

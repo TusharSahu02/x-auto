@@ -59,6 +59,8 @@ jobs:
           node-version: 22
           cache: npm
       - run: npm ci
+      - name: Build dashboard Tailwind CSS
+        run: npm run pages:build
       - name: Deploy Cloudflare Pages dashboard
         env:
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
