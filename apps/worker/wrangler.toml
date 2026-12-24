@@ -5,7 +5,7 @@ compatibility_date = "2026-12-24"
 [[d1_databases]]
 binding = "DB"
 database_name = "x-auto"
-database_id = "REPLACE_WITH_D1_DATABASE_ID"
+database_id = "174a0006-065a-4ace-a636-c8633af42ab8"
 migrations_dir = "migrations"
 
 [triggers]
