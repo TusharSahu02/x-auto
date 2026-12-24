@@ -2,6 +2,8 @@
 
 Tick boxes as you go. One milestone at a time. After each milestone: `npm run typecheck && npm run test`, then summarize.
 
+**Persistent handoff:** Read [DEVELOPMENT_MEMORY.md](DEVELOPMENT_MEMORY.md) before starting work. Keep it updated when product decisions, implementation status, constraints, or next steps change.
+
 ## M0 — Scaffold
 - [x] `git init`, `.gitignore` (node_modules, .env, *.db, dist, .wrangler, agent-reach session data)
 - [x] Root `package.json` with npm workspaces (`apps/*`, `packages/*`), `tsconfig.base.json` (strict, ESM, ES2022)
