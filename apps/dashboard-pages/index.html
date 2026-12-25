@@ -76,6 +76,35 @@
           </button>
         </div>
 
+        <section
+          class="mt-2 flex flex-col gap-4 rounded-xl border border-zinc-200 bg-white p-4 sm:flex-row sm:items-center sm:justify-between sm:p-5"
+        >
+          <div class="min-w-0">
+            <h2 class="text-sm font-semibold text-zinc-950">Find fresh content</h2>
+            <p
+              id="collector-status"
+              class="mt-1 text-sm leading-6 text-zinc-500"
+              aria-live="polite"
+            >
+              Run the collector now instead of waiting for the next scheduled run.
+            </p>
+            <a
+              class="mt-2 inline-flex text-xs font-medium text-zinc-600 underline decoration-zinc-300 underline-offset-4 hover:text-zinc-950"
+              href="https://github.com/TusharSahu02/x-auto/actions/workflows/collect.yml"
+              target="_blank"
+              rel="noopener"
+              >View workflow runs</a
+            >
+          </div>
+          <button
+            id="trigger-collector"
+            type="button"
+            class="inline-flex h-10 shrink-0 items-center justify-center rounded-lg bg-zinc-950 px-4 text-sm font-medium text-white transition-colors hover:bg-zinc-800 disabled:pointer-events-none disabled:opacity-50"
+          >
+            Fetch new drafts
+          </button>
+        </section>
+
         <div class="grid grid-cols-1 gap-3 sm:grid-cols-3">
           <article class="rounded-xl border border-zinc-200 bg-white p-4">
             <p class="text-xs font-medium text-zinc-500">Awaiting approval</p>

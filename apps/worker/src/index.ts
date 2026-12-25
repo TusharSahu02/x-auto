@@ -8,6 +8,7 @@ export interface Env {
   TELEGRAM_WEBHOOK_SECRET: string;
   DASHBOARD_SECRET: string;
   SESSION_SECRET: string;
+  GH_ACTIONS_TOKEN: string;
 }
 
 type Draft = {
@@ -212,6 +213,24 @@ async function api(request: Request, env: Env, url: URL): Promise<Response> {
   }
   if (url.pathname === '/api/logout' && request.method === 'POST') return new Response(JSON.stringify({ ok: true }), { headers: { 'content-type': 'application/json', 'set-cookie': 'xauto_session=; HttpOnly; Secure; SameSite=Strict; Path=/; Max-Age=0' } });
   if (!(await authed(request, env))) return json({ ok: false, error: 'Unauthorized' }, 401);
+  if (url.pathname === '/api/collector/trigger' && request.method === 'POST') {
+    if (!env.GH_ACTIONS_TOKEN) return json({ ok: false, error: 'Manual collection is not configured. Add GH_ACTIONS_TOKEN to the Worker secrets.' }, 503);
+    const response = await fetch('https://api.github.com/repos/TusharSahu02/x-auto/actions/workflows/collect.yml/dispatches', {
+      method: 'POST',
+      headers: {
+        Authorization: `Bearer ${env.GH_ACTIONS_TOKEN}`,
+        Accept: 'application/vnd.github+json',
+        'X-GitHub-Api-Version': '2022-11-28',
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify({ ref: 'main' }),
+    });
+    if (!response.ok) {
+      const details = await response.json().catch(() => ({})) as { message?: string };
+      return json({ ok: false, error: details.message ?? `GitHub Actions dispatch failed (${response.status})` }, 502);
+    }
+    return json({ ok: true, message: 'Collection workflow queued. New drafts will appear here after it finishes.' }, 202);
+  }
   if (url.pathname === '/api/state' && request.method === 'GET') {
     const result = await env.DB.prepare("SELECT id, platform, source_url AS sourceUrl, source_handle AS sourceHandle, text, thread_parts AS threadParts, links, score, status, created_at AS createdAt, expires_at AS expiresAt FROM queue WHERE expires_at > ? ORDER BY id DESC LIMIT 100").bind(nowIso()).all<{ id: number; platform: string; sourceUrl: string; sourceHandle: string; text: string; threadParts: string | null; links: string | null; score: number; status: string; createdAt: string; expiresAt: string }>();
     const counts = await env.DB.prepare('SELECT status, COUNT(*) AS count FROM queue GROUP BY status').all<{ status: string; count: number }>();

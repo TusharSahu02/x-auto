@@ -139,6 +139,7 @@ Use **New repository secret** for each row:
 | `TELEGRAM_WEBHOOK_SECRET` | Random webhook secret |
 | `DASHBOARD_SECRET` | Random dashboard login secret |
 | `SESSION_SECRET` | Separate random session secret |
+| `GH_ACTIONS_TOKEN` | Fine-grained GitHub token for manually dispatching the collector workflow (Actions: read/write) |
 | `LLM_API_KEY` | OpenRouter API key |
 
 Optional repository secrets:
@@ -148,7 +149,7 @@ Optional repository secrets:
 | `REDDIT_CLIENT_ID` | Authenticated Reddit API access |
 | `REDDIT_CLIENT_SECRET` | Authenticated Reddit API access |
 
-GitHub Actions provides `GITHUB_TOKEN` automatically for GitHub API requests.
+Create `GH_ACTIONS_TOKEN` as a fine-grained personal access token scoped only to this repository, with **Actions: Read and write** permission. The dashboard Worker uses it to dispatch `.github/workflows/collect.yml`; it is never exposed to the browser. GitHub Actions separately provides its own `GITHUB_TOKEN` for collector jobs.
 
 ### Add this repository variable
 
@@ -310,10 +311,11 @@ Cloudflare D1 Time Travel has a separate recovery window. A deleted row may rema
 |---|---|
 | D1 migration fails | Confirm the database ID, account selection and D1 Edit permission. |
 | Worker deployment auth failure | Check Cloudflare Account ID, API token and token permissions. |
-| Worker returns 500 | Inspect Worker logs; confirm the deployment workflow configured all six Worker secrets. |
+| Worker returns 500 | Inspect Worker logs; confirm the deployment workflow configured all Worker secrets, including `GH_ACTIONS_TOKEN`. |
 | `/health` works but login fails | Confirm Worker secret `DASHBOARD_SECRET`; enter that exact value in the dashboard. |
 | Dashboard loads but API calls fail | Check Pages secret `API_ORIGIN` equals the exact Worker base URL; rerun deployment after correcting `SERVERLESS_API_URL`. |
-| Collector says model must end in `:free` | Set GitHub variable `LLM_MODEL` to a currently available free model ID with the suffix. |
+| Manual Fetch button fails | Confirm `GH_ACTIONS_TOKEN` exists as a repository secret and has Actions: Read and write permission; rerun the deployment workflow after adding it. |
+| Collector says model must be free | Set `LLM_MODEL` to `openrouter/free` or a currently available model ID ending in `:free`. |
 | Collector gets 401 from Worker | GitHub `SERVERLESS_API_TOKEN` must match Worker secret `PUSH_TOKEN`. Rerun deployment after changing the GitHub secret. |
 | No Telegram messages | Confirm you started the bot chat and verify bot token, owner ID and Worker logs. |
 | Telegram webhook returns 403 | Ensure the webhook secret in Telegram setup matches GitHub secret `TELEGRAM_WEBHOOK_SECRET` and Worker secret of the same name. Run the webhook setup command again. |

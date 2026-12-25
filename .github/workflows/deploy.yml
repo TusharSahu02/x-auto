@@ -43,8 +43,9 @@ jobs:
           TELEGRAM_WEBHOOK_SECRET: ${{ secrets.TELEGRAM_WEBHOOK_SECRET }}
           DASHBOARD_SECRET: ${{ secrets.DASHBOARD_SECRET }}
           SESSION_SECRET: ${{ secrets.SESSION_SECRET }}
+          GH_ACTIONS_TOKEN: ${{ secrets.GH_ACTIONS_TOKEN }}
         run: |
-          for name in PUSH_TOKEN TELEGRAM_BOT_TOKEN TELEGRAM_OWNER_ID TELEGRAM_WEBHOOK_SECRET DASHBOARD_SECRET SESSION_SECRET; do
+          for name in PUSH_TOKEN TELEGRAM_BOT_TOKEN TELEGRAM_OWNER_ID TELEGRAM_WEBHOOK_SECRET DASHBOARD_SECRET SESSION_SECRET GH_ACTIONS_TOKEN; do
             value="${!name}"
             if [ -z "$value" ]; then echo "Missing GitHub secret: $name"; exit 1; fi
             printf '%s' "$value" | npx wrangler secret put "$name" --config apps/worker/wrangler.toml

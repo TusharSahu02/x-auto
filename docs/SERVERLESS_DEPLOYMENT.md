@@ -79,23 +79,24 @@ Required **secrets**:
 | `TELEGRAM_WEBHOOK_SECRET` | Telegram webhook path and secret header |
 | `DASHBOARD_SECRET` | Dashboard login token (use a long random value) |
 | `SESSION_SECRET` | Separate long random value used to sign dashboard sessions |
+| `GH_ACTIONS_TOKEN` | Fine-grained token scoped to this repo with Actions: Read and write; lets the dashboard trigger collector runs |
 | `LLM_API_KEY` | OpenRouter API key |
 | `REDDIT_CLIENT_ID` / `REDDIT_CLIENT_SECRET` | Optional Reddit source credentials |
 
-`GITHUB_TOKEN` is provided automatically by GitHub Actions and is used for GitHub API requests.
+`GH_ACTIONS_TOKEN` is a fine-grained personal access token scoped to this repository with **Actions: Read and write** permission. The Worker uses it only to dispatch the collector workflow from the dashboard. GitHub Actions separately provides `GITHUB_TOKEN` to workflow jobs.
 
 Optional **repository variables**:
 
 | Variable | Suggested value |
 |---|---|
 | `LLM_BASE_URL` | `https://openrouter.ai/api/v1` |
-| `LLM_MODEL` | A currently available OpenRouter `:free` model ID |
+| `LLM_MODEL` | `openrouter/free` or a currently available OpenRouter `:free` model ID |
 
 Free model IDs and provider availability change. Select a currently available free model in OpenRouter; do not assume a particular model has permanent free availability. No paid fallback is configured.
 
 ## Scheduled collection
 
-`.github/workflows/collect.yml` runs at 08:00, 13:00, 17:00 and 21:00 India time (GitHub schedules use UTC). It can also be started manually from the Actions tab. Scheduled runs can be delayed by GitHub. The workflow serializes collector runs to avoid cache races.
+`.github/workflows/collect.yml` runs at 08:00, 13:00, 17:00 and 21:00 India time (GitHub schedules use UTC). It can also be started from the dashboard using **Fetch new drafts**, or manually from the Actions tab. Scheduled runs can be delayed by GitHub. The workflow serializes collector runs to avoid cache races.
 
 The hosted runner has no pre-authenticated Agent Reach browser/CLI session. Therefore the workflow deliberately disables the X/Agent Reach source and collects from the configured Reddit, Hacker News and GitHub sources. Do not add browser automation or store a personal X session in a workflow artifact as a workaround. A future supported X source needs an API-compliant, non-interactive integration.
 

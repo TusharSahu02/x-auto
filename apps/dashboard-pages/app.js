@@ -129,6 +129,26 @@ $('logout').addEventListener('click', async () => {
 
 $('refresh').addEventListener('click', () => refresh().catch((error) => toast(error.message)));
 
+$('trigger-collector').addEventListener('click', async () => {
+  const button = $('trigger-collector');
+  const status = $('collector-status');
+  button.disabled = true;
+  button.textContent = 'Starting…';
+  status.textContent = 'Requesting a new collection run from GitHub Actions…';
+  try {
+    const result = await api('collector/trigger', { method: 'POST', body: '{}' });
+    status.textContent =
+      result.message || 'Collection workflow queued. Drafts will appear here when ready.';
+    toast('Collection workflow started');
+  } catch (error) {
+    status.textContent = error.message;
+    toast(error.message);
+  } finally {
+    button.disabled = false;
+    button.textContent = 'Fetch new drafts';
+  }
+});
+
 document.addEventListener('click', async (event) => {
   const button = event.target.closest('button');
   if (!button) return;
