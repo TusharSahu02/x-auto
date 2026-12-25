@@ -44,8 +44,8 @@ jobs:
           GITHUB_TOKEN: ${{ github.token }}
           DISABLE_AGENT_REACH: 'true'
         run: |
-          if [[ "$LLM_MODEL" != *:free ]]; then
-            echo "LLM_MODEL must be an OpenRouter model ID ending in :free; paid models are blocked in this workflow."
+          if [[ "$LLM_MODEL" != "openrouter/free" && "$LLM_MODEL" != *:free ]]; then
+            echo "LLM_MODEL must be openrouter/free or an OpenRouter model ID ending in :free; paid models are blocked in this workflow."
             exit 1
           fi
           npm run collect -- --live
